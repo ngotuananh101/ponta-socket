@@ -1,30 +1,28 @@
-import { DeleteOutlined, EditOutlined, KeyOutlined, PlusOutlined } from '@ant-design/icons';
+import { Alert } from '@heroui/react/alert';
+import { AlertDialog } from '@heroui/react/alert-dialog';
+import { Button } from '@heroui/react/button';
+import { Checkbox } from '@heroui/react/checkbox';
+import { CheckboxGroup } from '@heroui/react/checkbox-group';
+import { Chip } from '@heroui/react/chip';
+import { Description } from '@heroui/react/description';
+import { Dropdown } from '@heroui/react/dropdown';
+import { FieldError } from '@heroui/react/field-error';
+import { Input } from '@heroui/react/input';
+import { Label } from '@heroui/react/label';
+import { Modal } from '@heroui/react/modal';
+import { NumberField } from '@heroui/react/number-field';
+import { Separator } from '@heroui/react/separator';
+import { Spinner } from '@heroui/react/spinner';
+import { Switch } from '@heroui/react/switch';
+import { Table } from '@heroui/react/table';
+import { TextField } from '@heroui/react/textfield';
 import { router, useForm, usePage } from '@inertiajs/react';
-import {
-    Alert,
-    Button,
-    Card,
-    Checkbox,
-    Col,
-    Form,
-    Input,
-    InputNumber,
-    Modal,
-    Popconfirm,
-    Row,
-    Space,
-    Switch,
-    Table,
-    Tag,
-    Typography,
-} from 'antd';
-import type { ColumnsType } from 'antd/es/table';
+import { Ellipsis, KeyRound, Pencil, Plus, ShieldAlert, Trash2, Webhook } from 'lucide-react';
 import { useState } from 'react';
+import { CopyText, EnabledChip, LiveDot, PanelCard, TableEmpty } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { WEBHOOK_EVENTS } from '@/types';
 import type { AppStat, CreatedApp } from '@/types';
-
-const { Text } = Typography;
 
 interface Props {
     apps: AppStat[];
@@ -54,11 +52,23 @@ const emptyForm: AppFormData = {
     webhook_events: [],
 };
 
+type ConfirmState = { kind: 'rotate' | 'delete'; app: AppStat } | null;
+
+function SectionTitle({ children, hint }: { children: string; hint?: string }) {
+    return (
+        <div className="mb-3">
+            <h3 className="text-[13px] font-semibold tracking-[0.06em] uppercase">{children}</h3>
+            {hint && <p className="mt-0.5 text-xs text-muted">{hint}</p>}
+        </div>
+    );
+}
+
 export default function AppsIndex({ apps }: Props) {
     const page = usePage<Props>();
     const created = page.flash?.createdApp as CreatedApp | undefined;
     const [editing, setEditing] = useState<AppStat | null>(null);
     const [showForm, setShowForm] = useState(false);
+    const [confirm, setConfirm] = useState<ConfirmState>(null);
     const form = useForm<AppFormData>({ ...emptyForm });
 
     function startCreate() {
@@ -93,254 +103,382 @@ export default function AppsIndex({ apps }: Props) {
         }
     }
 
-    const columns: ColumnsType<AppStat> = [
-        {
-            title: 'App',
-            key: 'app',
-            fixed: 'left',
-            render: (_, app) => (
-                <div>
-                    <div style={{ fontWeight: 550 }}>{app.name}</div>
-                    <Text type="secondary" code style={{ fontSize: 12 }}>
-                        {app.app_id}
-                    </Text>
-                </div>
-            ),
-        },
-        {
-            title: 'Key',
-            key: 'key',
-            render: (_, app) => (
-                <Text code copyable={{ text: app.key }} style={{ fontSize: 12 }}>
-                    {app.key}
-                </Text>
-            ),
-        },
-        {
-            title: 'Origins',
-            key: 'origins',
-            render: (_, app) => app.allowed_origins.join(', ') || '—',
-        },
-        {
-            title: 'Live',
-            key: 'live',
-            render: (_, app) => `${app.connections} conn · ${app.channels} ch`,
-        },
-        {
-            title: 'Webhook',
-            key: 'webhook',
-            render: (_, app) =>
-                app.webhook_url ? (
-                    <div style={{ maxWidth: 220 }}>
-                        <Text code ellipsis={{ tooltip: app.webhook_url }} style={{ fontSize: 12, display: 'block' }}>
-                            {app.webhook_url}
-                        </Text>
-                        <Text type="secondary" style={{ fontSize: 12 }}>
-                            {app.webhook_events.length} event(s)
-                        </Text>
-                    </div>
-                ) : (
-                    '—'
-                ),
-        },
-        {
-            title: 'Status',
-            key: 'status',
-            render: (_, app) => (app.enabled ? <Tag color="success">Enabled</Tag> : <Tag color="error">Disabled</Tag>),
-        },
-        {
-            title: 'Actions',
-            key: 'actions',
-            fixed: 'right',
-            render: (_, app) => (
-                <Space wrap>
-                    <Button size="small" icon={<EditOutlined />} onClick={() => startEdit(app)}>
-                        Edit
-                    </Button>
-                    <Popconfirm
-                        title={`Rotate secret for ${app.name}?`}
-                        description="Existing backends must be updated immediately."
-                        okText="Rotate"
-                        onConfirm={() => router.post(`/apps/${app.id}/rotate-secret`)}
-                    >
-                        <Button size="small" icon={<KeyOutlined />}>
-                            Rotate secret
-                        </Button>
-                    </Popconfirm>
-                    <Popconfirm
-                        title={`Delete ${app.name}?`}
-                        description="Live connections will be dropped."
-                        okText="Delete"
-                        okButtonProps={{ danger: true }}
-                        onConfirm={() => router.delete(`/apps/${app.id}`)}
-                    >
-                        <Button size="small" danger icon={<DeleteOutlined />}>
-                            Delete
-                        </Button>
-                    </Popconfirm>
-                </Space>
-            ),
-        },
-    ];
-
     return (
         <AppLayout title="Apps">
             {created && (
-                <Alert
-                    type="success"
-                    showIcon
-                    style={{ marginBottom: 16 }}
-                    message={`Credentials for “${created.name}” — copy the secret now, it will not be shown again.`}
-                    description={
-                        <Space direction="vertical" size={2}>
-                            <Text>
-                                app_id:{' '}
-                                <Text code copyable>
-                                    {created.app_id}
-                                </Text>
-                            </Text>
-                            <Text>
-                                key:{' '}
-                                <Text code copyable>
-                                    {created.key}
-                                </Text>
-                            </Text>
-                            <Text>
-                                secret:{' '}
-                                <Text code copyable>
-                                    {created.secret}
-                                </Text>
-                            </Text>
-                        </Space>
-                    }
-                />
+                <Alert status="success" className="mb-5 border border-success/30">
+                    <Alert.Indicator />
+                    <Alert.Content className="min-w-0 flex-1">
+                        <Alert.Title>Credentials for “{created.name}”</Alert.Title>
+                        <Alert.Description>
+                            <span className="inline-flex items-center gap-1.5 font-medium">
+                                <ShieldAlert className="size-4" />
+                                Copy the secret now — it will not be shown again.
+                            </span>
+                        </Alert.Description>
+                        <dl className="mt-3 grid gap-2 rounded-xl border border-separator bg-surface/70 p-3.5 sm:grid-cols-[auto_1fr] sm:items-center sm:gap-x-4">
+                            <dt className="font-mono text-xs text-muted">app_id</dt>
+                            <dd className="min-w-0">
+                                <CopyText text={created.app_id} />
+                            </dd>
+                            <dt className="font-mono text-xs text-muted">key</dt>
+                            <dd className="min-w-0">
+                                <CopyText text={created.key} />
+                            </dd>
+                            <dt className="font-mono text-xs text-muted">secret</dt>
+                            <dd className="min-w-0">
+                                <CopyText text={created.secret} />
+                            </dd>
+                        </dl>
+                    </Alert.Content>
+                </Alert>
             )}
 
-            <Card
+            <PanelCard
                 title="Socket apps"
-                extra={
-                    <Button type="primary" icon={<PlusOutlined />} onClick={startCreate}>
+                description="Credentials, limits and webhooks per app — changes apply without a restart"
+                flush
+                actions={
+                    <Button size="sm" onPress={startCreate}>
+                        <Plus className="size-4" />
                         New app
                     </Button>
                 }
-                styles={{ body: { padding: 0 } }}
             >
-                <Table<AppStat>
-                    rowKey="id"
-                    columns={columns}
-                    dataSource={apps}
-                    pagination={false}
-                    scroll={{ x: 'max-content' }}
-                    locale={{ emptyText: 'No apps yet.' }}
-                />
-            </Card>
+                <Table>
+                    <Table.ScrollContainer>
+                        <Table.Content aria-label="Socket apps" className="min-w-[980px]">
+                            <Table.Header>
+                                <Table.Column isRowHeader>App</Table.Column>
+                                <Table.Column>Key</Table.Column>
+                                <Table.Column>Origins</Table.Column>
+                                <Table.Column>Live</Table.Column>
+                                <Table.Column>Webhook</Table.Column>
+                                <Table.Column>Status</Table.Column>
+                                <Table.Column className="text-right">Actions</Table.Column>
+                            </Table.Header>
+                            <Table.Body renderEmptyState={() => <TableEmpty message="No apps yet." />}>
+                                {apps.map((app) => (
+                                    <Table.Row key={app.id} id={app.id}>
+                                        <Table.Cell>
+                                            <div className="font-medium">{app.name}</div>
+                                            <code className="font-mono text-xs text-muted">{app.app_id}</code>
+                                        </Table.Cell>
+                                        <Table.Cell>
+                                            <CopyText text={app.key} />
+                                        </Table.Cell>
+                                        <Table.Cell>
+                                            <span className="font-mono text-xs">
+                                                {app.allowed_origins.join(', ') || '—'}
+                                            </span>
+                                        </Table.Cell>
+                                        <Table.Cell>
+                                            <span className="inline-flex items-center gap-2 whitespace-nowrap tabular-nums">
+                                                {app.connections > 0 && <LiveDot />}
+                                                {app.connections} conn · {app.channels} ch
+                                            </span>
+                                        </Table.Cell>
+                                        <Table.Cell>
+                                            {app.webhook_url ? (
+                                                <div className="max-w-56">
+                                                    <div className="flex items-center gap-1.5">
+                                                        <Webhook className="size-3.5 shrink-0 text-accent" />
+                                                        <code
+                                                            className="truncate font-mono text-xs"
+                                                            title={app.webhook_url}
+                                                        >
+                                                            {app.webhook_url}
+                                                        </code>
+                                                    </div>
+                                                    <span className="text-xs text-muted tabular-nums">
+                                                        {app.webhook_events.length} event(s)
+                                                    </span>
+                                                </div>
+                                            ) : (
+                                                <span className="text-muted">—</span>
+                                            )}
+                                        </Table.Cell>
+                                        <Table.Cell>
+                                            <EnabledChip enabled={app.enabled} />
+                                        </Table.Cell>
+                                        <Table.Cell className="text-right">
+                                            <Dropdown>
+                                                <Button
+                                                    isIconOnly
+                                                    aria-label={`Actions for ${app.name}`}
+                                                    size="sm"
+                                                    variant="ghost"
+                                                >
+                                                    <Ellipsis className="size-4" />
+                                                </Button>
+                                                <Dropdown.Popover placement="bottom end">
+                                                    <Dropdown.Menu
+                                                        onAction={(key) => {
+                                                            if (key === 'edit') startEdit(app);
+                                                            if (key === 'rotate') setConfirm({ kind: 'rotate', app });
+                                                            if (key === 'delete') setConfirm({ kind: 'delete', app });
+                                                        }}
+                                                    >
+                                                        <Dropdown.Item id="edit" textValue="Edit">
+                                                            <Pencil className="size-4 shrink-0 text-muted" />
+                                                            <Label>Edit</Label>
+                                                        </Dropdown.Item>
+                                                        <Dropdown.Item id="rotate" textValue="Rotate secret">
+                                                            <KeyRound className="size-4 shrink-0 text-muted" />
+                                                            <Label>Rotate secret</Label>
+                                                        </Dropdown.Item>
+                                                        <Separator />
+                                                        <Dropdown.Item id="delete" textValue="Delete" variant="danger">
+                                                            <Trash2 className="size-4 shrink-0 text-danger" />
+                                                            <Label>Delete</Label>
+                                                        </Dropdown.Item>
+                                                    </Dropdown.Menu>
+                                                </Dropdown.Popover>
+                                            </Dropdown>
+                                        </Table.Cell>
+                                    </Table.Row>
+                                ))}
+                            </Table.Body>
+                        </Table.Content>
+                    </Table.ScrollContainer>
+                </Table>
+            </PanelCard>
 
-            <Modal
-                title={editing ? `Edit ${editing.name}` : 'Create app'}
-                open={showForm}
-                onOk={submit}
-                onCancel={() => setShowForm(false)}
-                okText={editing ? 'Save changes' : 'Create app'}
-                confirmLoading={form.processing}
-                width={760}
-                destroyOnHidden
-            >
-                <Form layout="vertical" requiredMark={false} style={{ marginTop: 16 }}>
-                    <Row gutter={16}>
-                        <Col xs={24} md={12}>
-                            <Form.Item
-                                label="Name"
-                                validateStatus={form.errors.name ? 'error' : undefined}
-                                help={form.errors.name}
+            {/* Create / edit */}
+            <Modal.Backdrop isOpen={showForm} onOpenChange={setShowForm}>
+                <Modal.Container size="lg" placement="center">
+                    <Modal.Dialog className="sm:max-w-[760px]">
+                        <Modal.CloseTrigger />
+                        <form
+                            onSubmit={(event) => {
+                                event.preventDefault();
+                                submit();
+                            }}
+                        >
+                            <Modal.Header>
+                                <Modal.Heading>{editing ? `Edit ${editing.name}` : 'Create app'}</Modal.Heading>
+                                <p className="text-sm text-muted">
+                                    {editing
+                                        ? 'Limits and webhook changes take effect immediately.'
+                                        : 'A key and secret are generated for the new app.'}
+                                </p>
+                            </Modal.Header>
+                            <Modal.Body className="thin-scroll max-h-[74vh] space-y-5 overflow-y-auto">
+                                <section>
+                                    <SectionTitle>General</SectionTitle>
+                                    <div className="grid gap-4 sm:grid-cols-2">
+                                        <TextField
+                                            fullWidth
+                                            isInvalid={Boolean(form.errors.name)}
+                                            isRequired
+                                            name="name"
+                                            value={form.data.name}
+                                            onChange={(value) => form.setData('name', value)}
+                                        >
+                                            <Label>Name</Label>
+                                            <Input placeholder="My realtime app" />
+                                            {form.errors.name && <FieldError>{form.errors.name}</FieldError>}
+                                        </TextField>
+                                        <TextField
+                                            fullWidth
+                                            isInvalid={Boolean(form.errors.allowed_origins)}
+                                            name="allowed_origins"
+                                            value={form.data.allowed_origins}
+                                            onChange={(value) => form.setData('allowed_origins', value)}
+                                        >
+                                            <Label>Allowed origins</Label>
+                                            <Input className="font-mono" placeholder="example.com, *.example.com" />
+                                            <Description>Comma separated, * for all</Description>
+                                            {form.errors.allowed_origins && (
+                                                <FieldError>{form.errors.allowed_origins}</FieldError>
+                                            )}
+                                        </TextField>
+                                    </div>
+                                    <div className="mt-4 flex items-center justify-between rounded-xl border border-separator bg-surface-secondary/50 px-4 py-3">
+                                        <div>
+                                            <div className="text-sm font-medium">Enabled</div>
+                                            <div className="text-xs text-muted">
+                                                Disabled apps reject new connections
+                                            </div>
+                                        </div>
+                                        <Switch
+                                            aria-label="Enabled"
+                                            isSelected={form.data.enabled}
+                                            onChange={(selected) => form.setData('enabled', selected)}
+                                        >
+                                            <Switch.Content>
+                                                <Switch.Control>
+                                                    <Switch.Thumb />
+                                                </Switch.Control>
+                                                {form.data.enabled ? 'On' : 'Off'}
+                                            </Switch.Content>
+                                        </Switch>
+                                    </div>
+                                </section>
+
+                                <Separator />
+
+                                <section>
+                                    <SectionTitle hint="Per-app guardrails for connections and payloads">
+                                        Limits
+                                    </SectionTitle>
+                                    <div className="grid gap-4 sm:grid-cols-3">
+                                        <NumberField
+                                            fullWidth
+                                            minValue={0}
+                                            name="max_connections"
+                                            value={form.data.max_connections}
+                                            onChange={(value) => form.setData('max_connections', value ?? 0)}
+                                        >
+                                            <Label>Max connections</Label>
+                                            <NumberField.Group>
+                                                <NumberField.DecrementButton />
+                                                <NumberField.Input className="w-full tabular-nums" />
+                                                <NumberField.IncrementButton />
+                                            </NumberField.Group>
+                                            <Description>0 = unlimited</Description>
+                                        </NumberField>
+                                        <NumberField
+                                            fullWidth
+                                            minValue={1}
+                                            name="max_channels_per_connection"
+                                            value={form.data.max_channels_per_connection}
+                                            onChange={(value) =>
+                                                form.setData('max_channels_per_connection', value ?? 1)
+                                            }
+                                        >
+                                            <Label>Max channels / connection</Label>
+                                            <NumberField.Group>
+                                                <NumberField.DecrementButton />
+                                                <NumberField.Input className="w-full tabular-nums" />
+                                                <NumberField.IncrementButton />
+                                            </NumberField.Group>
+                                        </NumberField>
+                                        <NumberField
+                                            fullWidth
+                                            minValue={256}
+                                            name="max_message_size"
+                                            value={form.data.max_message_size}
+                                            onChange={(value) => form.setData('max_message_size', value ?? 256)}
+                                        >
+                                            <Label>Max message size</Label>
+                                            <NumberField.Group>
+                                                <NumberField.DecrementButton />
+                                                <NumberField.Input className="w-full tabular-nums" />
+                                                <NumberField.IncrementButton />
+                                            </NumberField.Group>
+                                            <Description>Bytes</Description>
+                                        </NumberField>
+                                    </div>
+                                </section>
+
+                                <Separator />
+
+                                <section>
+                                    <SectionTitle hint="Signed POST deliveries for channel and presence activity">
+                                        Webhook
+                                    </SectionTitle>
+                                    <TextField
+                                        fullWidth
+                                        isInvalid={Boolean(form.errors.webhook_url)}
+                                        name="webhook_url"
+                                        value={form.data.webhook_url}
+                                        onChange={(value) => form.setData('webhook_url', value)}
+                                    >
+                                        <Label>Webhook URL</Label>
+                                        <Input className="font-mono" placeholder="https://example.com/pusher/webhook" />
+                                        <Description>Empty = webhooks off</Description>
+                                        {form.errors.webhook_url && <FieldError>{form.errors.webhook_url}</FieldError>}
+                                    </TextField>
+                                    <CheckboxGroup
+                                        className="mt-4"
+                                        name="webhook_events"
+                                        value={form.data.webhook_events}
+                                        onChange={(values) => form.setData('webhook_events', values)}
+                                    >
+                                        <Label>Webhook events</Label>
+                                        <div className="mt-1 flex flex-wrap gap-x-5 gap-y-2.5">
+                                            {WEBHOOK_EVENTS.map((event) => (
+                                                <Checkbox key={event} value={event}>
+                                                    <Checkbox.Content>
+                                                        <Checkbox.Control>
+                                                            <Checkbox.Indicator />
+                                                        </Checkbox.Control>
+                                                        <code className="font-mono text-xs">{event}</code>
+                                                    </Checkbox.Content>
+                                                </Checkbox>
+                                            ))}
+                                        </div>
+                                    </CheckboxGroup>
+                                    {form.data.webhook_url && (
+                                        <div className="mt-3">
+                                            <Chip color="accent" size="sm" variant="soft">
+                                                <Webhook className="size-3.5" />
+                                                <Chip.Label>
+                                                    {form.data.webhook_events.length} event(s) will be delivered
+                                                </Chip.Label>
+                                            </Chip>
+                                        </div>
+                                    )}
+                                </section>
+                            </Modal.Body>
+                            <Modal.Footer>
+                                <Button slot="close" variant="tertiary">
+                                    Cancel
+                                </Button>
+                                <Button isPending={form.processing} type="submit">
+                                    {({ isPending }) => (
+                                        <>
+                                            {isPending ? <Spinner color="current" size="sm" /> : null}
+                                            {editing ? 'Save changes' : 'Create app'}
+                                        </>
+                                    )}
+                                </Button>
+                            </Modal.Footer>
+                        </form>
+                    </Modal.Dialog>
+                </Modal.Container>
+            </Modal.Backdrop>
+
+            {/* Rotate / delete confirmation */}
+            <AlertDialog.Backdrop isOpen={confirm !== null} onOpenChange={(open) => !open && setConfirm(null)}>
+                <AlertDialog.Container>
+                    <AlertDialog.Dialog className="sm:max-w-[420px]">
+                        <AlertDialog.CloseTrigger />
+                        <AlertDialog.Header>
+                            <AlertDialog.Icon status={confirm?.kind === 'delete' ? 'danger' : 'warning'} />
+                            <AlertDialog.Heading>
+                                {confirm?.kind === 'delete'
+                                    ? `Delete ${confirm.app.name}?`
+                                    : `Rotate secret for ${confirm?.app.name}?`}
+                            </AlertDialog.Heading>
+                        </AlertDialog.Header>
+                        <AlertDialog.Body>
+                            <p className="text-sm text-muted">
+                                {confirm?.kind === 'delete'
+                                    ? 'Live connections will be dropped.'
+                                    : 'Existing backends must be updated immediately.'}
+                            </p>
+                        </AlertDialog.Body>
+                        <AlertDialog.Footer>
+                            <Button slot="close" variant="tertiary">
+                                Cancel
+                            </Button>
+                            <Button
+                                slot="close"
+                                variant={confirm?.kind === 'delete' ? 'danger' : 'primary'}
+                                onPress={() => {
+                                    if (!confirm) return;
+                                    if (confirm.kind === 'delete') router.delete(`/apps/${confirm.app.id}`);
+                                    else router.post(`/apps/${confirm.app.id}/rotate-secret`);
+                                }}
                             >
-                                <Input
-                                    value={form.data.name}
-                                    onChange={(e) => form.setData('name', e.target.value)}
-                                    required
-                                />
-                            </Form.Item>
-                        </Col>
-                        <Col xs={24} md={12}>
-                            <Form.Item label="Allowed origins (comma separated, * for all)">
-                                <Input
-                                    value={form.data.allowed_origins}
-                                    onChange={(e) => form.setData('allowed_origins', e.target.value)}
-                                    placeholder="example.com, *.example.com"
-                                />
-                            </Form.Item>
-                        </Col>
-                        <Col xs={24} md={8}>
-                            <Form.Item label="Max connections (0 = unlimited)">
-                                <InputNumber
-                                    min={0}
-                                    style={{ width: '100%' }}
-                                    value={form.data.max_connections}
-                                    onChange={(v) => form.setData('max_connections', v ?? 0)}
-                                />
-                            </Form.Item>
-                        </Col>
-                        <Col xs={24} md={8}>
-                            <Form.Item label="Max channels per connection">
-                                <InputNumber
-                                    min={1}
-                                    style={{ width: '100%' }}
-                                    value={form.data.max_channels_per_connection}
-                                    onChange={(v) => form.setData('max_channels_per_connection', v ?? 1)}
-                                />
-                            </Form.Item>
-                        </Col>
-                        <Col xs={24} md={8}>
-                            <Form.Item label="Max message size (bytes)">
-                                <InputNumber
-                                    min={256}
-                                    style={{ width: '100%' }}
-                                    value={form.data.max_message_size}
-                                    onChange={(v) => form.setData('max_message_size', v ?? 256)}
-                                />
-                            </Form.Item>
-                        </Col>
-                        <Col span={24}>
-                            <Form.Item
-                                label="Webhook URL (empty = webhooks off)"
-                                validateStatus={form.errors.webhook_url ? 'error' : undefined}
-                                help={form.errors.webhook_url}
-                            >
-                                <Input
-                                    value={form.data.webhook_url}
-                                    onChange={(e) => form.setData('webhook_url', e.target.value)}
-                                    placeholder="https://example.com/pusher/webhook"
-                                />
-                            </Form.Item>
-                        </Col>
-                        <Col span={24}>
-                            <Form.Item label="Webhook events">
-                                <Checkbox.Group
-                                    value={form.data.webhook_events}
-                                    onChange={(values) => form.setData('webhook_events', values as string[])}
-                                    options={WEBHOOK_EVENTS.map((event) => ({
-                                        label: (
-                                            <Text code style={{ fontSize: 12 }}>
-                                                {event}
-                                            </Text>
-                                        ),
-                                        value: event,
-                                    }))}
-                                />
-                            </Form.Item>
-                        </Col>
-                        <Col span={24}>
-                            <Form.Item label="Enabled">
-                                <Switch
-                                    checked={form.data.enabled}
-                                    onChange={(checked) => form.setData('enabled', checked)}
-                                    checkedChildren="On"
-                                    unCheckedChildren="Off"
-                                />
-                            </Form.Item>
-                        </Col>
-                    </Row>
-                </Form>
-            </Modal>
+                                {confirm?.kind === 'delete' ? 'Delete' : 'Rotate'}
+                            </Button>
+                        </AlertDialog.Footer>
+                    </AlertDialog.Dialog>
+                </AlertDialog.Container>
+            </AlertDialog.Backdrop>
         </AppLayout>
     );
 }

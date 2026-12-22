@@ -1,89 +1,134 @@
-import { ApiOutlined, LockOutlined, UserOutlined } from '@ant-design/icons';
+import { Alert } from '@heroui/react/alert';
+import { Button } from '@heroui/react/button';
+import { Card } from '@heroui/react/card';
+import { Checkbox } from '@heroui/react/checkbox';
+import { FieldError } from '@heroui/react/field-error';
+import { InputGroup } from '@heroui/react/input-group';
+import { Label } from '@heroui/react/label';
+import { Spinner } from '@heroui/react/spinner';
+import { TextField } from '@heroui/react/textfield';
 import { useForm } from '@inertiajs/react';
-import { Alert, Button, Card, Checkbox, Flex, Form, Input, Typography, theme } from 'antd';
-import ThemeShell from '@/layouts/ThemeShell';
-
-const { Text, Title } = Typography;
+import { ArrowRight, Lock, Mail, Moon, Sun } from 'lucide-react';
+import { LiveDot, LogoMark } from '@/components/ui';
+import ThemeShell, { useThemeMode } from '@/layouts/ThemeShell';
 
 function LoginForm() {
     const form = useForm({ email: '', password: '', remember: false });
-    const { token } = theme.useToken();
+    const { mode, toggle } = useThemeMode();
     const generalError = form.errors.email && form.errors.password ? form.errors.email : undefined;
 
     return (
-        <Flex
-            align="center"
-            justify="center"
-            style={{ minHeight: '100vh', padding: 16, background: token.colorBgLayout }}
-        >
-            <Card style={{ width: '100%', maxWidth: 400 }} styles={{ body: { padding: 32 } }}>
-                <Flex vertical align="center" gap={6} style={{ marginBottom: 24, textAlign: 'center' }}>
-                    <span
-                        aria-hidden
-                        style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            width: 44,
-                            height: 44,
-                            borderRadius: 12,
-                            background: token.colorPrimary,
-                            color: '#fff',
-                            fontSize: 22,
+        <div className="app-canvas relative flex min-h-screen items-center justify-center overflow-hidden bg-background px-4 py-10 text-foreground">
+            {/* Decorative socket rings */}
+            <div aria-hidden className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                <div className="size-[560px] rounded-full border border-accent/10" />
+                <div className="absolute size-[820px] rounded-full border border-accent/[0.06]" />
+                <div className="absolute size-[380px] rounded-full bg-accent/10 blur-3xl" />
+            </div>
+
+            <Button
+                isIconOnly
+                aria-label={mode === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+                className="absolute top-4 right-4 z-10"
+                size="sm"
+                variant="ghost"
+                onPress={toggle}
+            >
+                {mode === 'dark' ? <Sun className="size-[18px]" /> : <Moon className="size-[18px]" />}
+            </Button>
+
+            <div className="page-enter relative w-full max-w-[408px]">
+                <div className="mb-6 flex flex-col items-center text-center">
+                    <LogoMark size={52} />
+                    <h1 className="mt-4 text-2xl font-semibold tracking-tight">Ponta Socket</h1>
+                    <p className="mt-1 text-sm text-muted">Sign in to the dashboard</p>
+                    <span className="mt-3 inline-flex items-center gap-2 rounded-full border border-separator bg-surface/70 px-3 py-1 text-[11px] font-medium text-muted backdrop-blur">
+                        <LiveDot /> Pusher-compatible realtime server
+                    </span>
+                </div>
+
+                <Card className="border border-border bg-surface/85 p-6 shadow-surface backdrop-blur-xl sm:p-7">
+                    {generalError && (
+                        <Alert status="danger" className="mb-5">
+                            <Alert.Indicator />
+                            <Alert.Content>
+                                <Alert.Title>{generalError}</Alert.Title>
+                            </Alert.Content>
+                        </Alert>
+                    )}
+                    <form
+                        className="flex flex-col gap-4"
+                        onSubmit={(event) => {
+                            event.preventDefault();
+                            form.post('/login');
                         }}
                     >
-                        <ApiOutlined />
-                    </span>
-                    <Title level={3} style={{ margin: '8px 0 0' }}>
-                        Ponta Socket
-                    </Title>
-                    <Text type="secondary">Sign in to the dashboard</Text>
-                </Flex>
-                {generalError && <Alert type="error" showIcon message={generalError} style={{ marginBottom: 16 }} />}
-                <Form layout="vertical" onFinish={() => form.post('/login')} requiredMark={false}>
-                    <Form.Item
-                        label="Email"
-                        validateStatus={form.errors.email ? 'error' : undefined}
-                        help={form.errors.email}
-                    >
-                        <Input
+                        <TextField
+                            fullWidth
+                            isInvalid={Boolean(form.errors.email) && !generalError}
+                            isRequired
+                            name="email"
                             type="email"
-                            prefix={<UserOutlined />}
                             value={form.data.email}
-                            onChange={(e) => form.setData('email', e.target.value)}
-                            autoComplete="username"
-                            required
-                            size="large"
-                        />
-                    </Form.Item>
-                    <Form.Item
-                        label="Password"
-                        validateStatus={form.errors.password ? 'error' : undefined}
-                        help={form.errors.password}
-                    >
-                        <Input.Password
-                            prefix={<LockOutlined />}
-                            value={form.data.password}
-                            onChange={(e) => form.setData('password', e.target.value)}
-                            autoComplete="current-password"
-                            required
-                            size="large"
-                        />
-                    </Form.Item>
-                    <Form.Item>
-                        <Checkbox
-                            checked={form.data.remember}
-                            onChange={(e) => form.setData('remember', e.target.checked)}
+                            onChange={(value) => form.setData('email', value)}
                         >
-                            Remember me
+                            <Label>Email</Label>
+                            <InputGroup>
+                                <InputGroup.Prefix>
+                                    <Mail className="size-4 text-muted" />
+                                </InputGroup.Prefix>
+                                <InputGroup.Input autoComplete="username" placeholder="you@example.com" />
+                            </InputGroup>
+                            {form.errors.email && !generalError && <FieldError>{form.errors.email}</FieldError>}
+                        </TextField>
+
+                        <TextField
+                            fullWidth
+                            isInvalid={Boolean(form.errors.password) && !generalError}
+                            isRequired
+                            name="password"
+                            type="password"
+                            value={form.data.password}
+                            onChange={(value) => form.setData('password', value)}
+                        >
+                            <Label>Password</Label>
+                            <InputGroup>
+                                <InputGroup.Prefix>
+                                    <Lock className="size-4 text-muted" />
+                                </InputGroup.Prefix>
+                                <InputGroup.Input autoComplete="current-password" placeholder="Your password" />
+                            </InputGroup>
+                            {form.errors.password && !generalError && <FieldError>{form.errors.password}</FieldError>}
+                        </TextField>
+
+                        <Checkbox
+                            isSelected={form.data.remember}
+                            name="remember"
+                            onChange={(selected) => form.setData('remember', selected)}
+                        >
+                            <Checkbox.Content>
+                                <Checkbox.Control>
+                                    <Checkbox.Indicator />
+                                </Checkbox.Control>
+                                Remember me
+                            </Checkbox.Content>
                         </Checkbox>
-                    </Form.Item>
-                    <Button type="primary" htmlType="submit" block size="large" loading={form.processing}>
-                        Sign in
-                    </Button>
-                </Form>
-            </Card>
-        </Flex>
+
+                        <Button className="mt-1 w-full" isPending={form.processing} size="lg" type="submit">
+                            {({ isPending }) => (
+                                <>
+                                    {isPending ? <Spinner color="current" size="sm" /> : null}
+                                    Sign in
+                                    {!isPending && <ArrowRight className="size-4" />}
+                                </>
+                            )}
+                        </Button>
+                    </form>
+                </Card>
+
+                <p className="mt-5 text-center text-xs text-muted">Authorized operators only.</p>
+            </div>
+        </div>
     );
 }
 

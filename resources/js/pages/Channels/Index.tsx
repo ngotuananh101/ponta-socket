@@ -1,19 +1,14 @@
-import { ReloadOutlined } from '@ant-design/icons';
+import { Avatar } from '@heroui/react/avatar';
+import { Button } from '@heroui/react/button';
+import { Chip } from '@heroui/react/chip';
+import { Spinner } from '@heroui/react/spinner';
+import { Table } from '@heroui/react/table';
 import { router } from '@inertiajs/react';
-import { Button, Card, Space, Table, Tag, Typography } from 'antd';
-import type { ColumnsType } from 'antd/es/table';
+import { Hash, RefreshCw, Users } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { ChannelTypeChip, LiveDot, PanelCard, TableEmpty } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import type { ChannelInfo } from '@/types';
-
-const { Text } = Typography;
-
-function typeColor(type: string): string {
-    if (type.includes('presence')) return 'purple';
-    if (type.includes('private')) return 'blue';
-    if (type.includes('cache')) return 'gold';
-    return 'green';
-}
 
 export default function ChannelsIndex({ channels }: { channels: ChannelInfo[] }) {
     const [refreshing, setRefreshing] = useState(false);
@@ -28,89 +23,104 @@ export default function ChannelsIndex({ channels }: { channels: ChannelInfo[] })
         router.reload({ only: ['channels'], onFinish: () => setRefreshing(false) });
     }
 
-    const columns: ColumnsType<ChannelInfo> = [
-        {
-            title: 'Channel',
-            key: 'name',
-            fixed: 'left',
-            render: (_, ch) => (
-                <Text code style={{ fontSize: 12 }}>
-                    {ch.name}
-                </Text>
-            ),
-        },
-        {
-            title: 'Type',
-            key: 'type',
-            render: (_, ch) => <Tag color={typeColor(ch.type)}>{ch.type}</Tag>,
-        },
-        {
-            title: 'App',
-            key: 'app',
-            render: (_, ch) => (
-                <Text code type="secondary" style={{ fontSize: 12 }}>
-                    {ch.app_id}
-                </Text>
-            ),
-        },
-        { title: 'Subscribers', dataIndex: 'subscription_count', key: 'subscribers', align: 'right' },
-        {
-            title: 'Presence members',
-            key: 'members',
-            render: (_, ch) =>
-                ch.users && ch.users.length > 0 ? (
-                    <Space size={[4, 4]} wrap>
-                        {ch.users.map((u) => (
-                            <Tag key={u}>{u}</Tag>
-                        ))}
-                    </Space>
-                ) : (
-                    <Text type="secondary">—</Text>
-                ),
-        },
-    ];
+    const presence = channels.filter((ch) => ch.type.includes('presence')).length;
 
     return (
         <AppLayout title={`Channels (${channels.length})`}>
-            <Card
+            <PanelCard
                 title="Occupied channels"
-                extra={
-                    <Space>
-                        <Text type="secondary">Auto-refresh 5s</Text>
-                        <Button icon={<ReloadOutlined />} loading={refreshing} onClick={refresh}>
-                            Refresh
+                description="Channels with at least one subscriber right now"
+                flush
+                actions={
+                    <div className="flex items-center gap-3">
+                        {presence > 0 && (
+                            <Chip color="accent" size="sm" variant="soft">
+                                <Users className="size-3.5" />
+                                <Chip.Label className="tabular-nums">{presence} presence</Chip.Label>
+                            </Chip>
+                        )}
+                        <span className="hidden items-center gap-2 text-xs text-muted sm:inline-flex">
+                            <LiveDot /> Auto-refresh 5s
+                        </span>
+                        <Button isPending={refreshing} size="sm" variant="secondary" onPress={refresh}>
+                            {({ isPending }) => (
+                                <>
+                                    {isPending ? (
+                                        <Spinner color="current" size="sm" />
+                                    ) : (
+                                        <RefreshCw className="size-4" />
+                                    )}
+                                    Refresh
+                                </>
+                            )}
                         </Button>
-                    </Space>
+                    </div>
                 }
-                styles={{ body: { padding: 0 } }}
             >
-                <Table<ChannelInfo>
-                    rowKey={(ch) => `${ch.app_id}-${ch.name}`}
-                    columns={columns}
-                    dataSource={channels}
-                    pagination={false}
-                    scroll={{ x: 'max-content' }}
-                    expandable={{
-                        rowExpandable: (ch) => Boolean(ch.users && ch.users.length > 0),
-                        expandedRowRender: (ch) => (
-                            <Space direction="vertical" size={4}>
-                                <Text type="secondary">
-                                    {ch.user_count ?? ch.users?.length ?? 0} presence user(s), {ch.subscription_count}{' '}
-                                    subscription(s)
-                                </Text>
-                                <Space size={[4, 4]} wrap>
-                                    {(ch.users ?? []).map((u) => (
-                                        <Tag key={u} color="purple">
-                                            {u}
-                                        </Tag>
-                                    ))}
-                                </Space>
-                            </Space>
-                        ),
-                    }}
-                    locale={{ emptyText: 'No occupied channels.' }}
-                />
-            </Card>
+                <Table>
+                    <Table.ScrollContainer>
+                        <Table.Content aria-label="Occupied channels" className="min-w-[820px]">
+                            <Table.Header>
+                                <Table.Column isRowHeader>Channel</Table.Column>
+                                <Table.Column>Type</Table.Column>
+                                <Table.Column>App</Table.Column>
+                                <Table.Column className="text-right">Subscribers</Table.Column>
+                                <Table.Column>Presence members</Table.Column>
+                            </Table.Header>
+                            <Table.Body renderEmptyState={() => <TableEmpty message="No occupied channels." />}>
+                                {channels.map((ch) => (
+                                    <Table.Row key={`${ch.app_id}-${ch.name}`} id={`${ch.app_id}-${ch.name}`}>
+                                        <Table.Cell>
+                                            <span className="inline-flex items-center gap-2">
+                                                <Hash className="size-4 shrink-0 text-accent" />
+                                                <code className="font-mono text-xs font-medium">{ch.name}</code>
+                                            </span>
+                                        </Table.Cell>
+                                        <Table.Cell>
+                                            <ChannelTypeChip type={ch.type} />
+                                        </Table.Cell>
+                                        <Table.Cell>
+                                            <code className="font-mono text-xs text-muted">{ch.app_id}</code>
+                                        </Table.Cell>
+                                        <Table.Cell className="text-right font-medium tabular-nums">
+                                            {ch.subscription_count.toLocaleString()}
+                                        </Table.Cell>
+                                        <Table.Cell>
+                                            {ch.users && ch.users.length > 0 ? (
+                                                <div className="flex flex-wrap items-center gap-2">
+                                                    <div className="flex -space-x-2">
+                                                        {ch.users.slice(0, 5).map((u) => (
+                                                            <Avatar key={u} color="accent" size="sm">
+                                                                <Avatar.Fallback>
+                                                                    {u.slice(0, 2).toUpperCase()}
+                                                                </Avatar.Fallback>
+                                                            </Avatar>
+                                                        ))}
+                                                    </div>
+                                                    <div className="flex flex-wrap gap-1.5">
+                                                        {ch.users.map((u) => (
+                                                            <Chip key={u} color="accent" size="sm" variant="soft">
+                                                                <Chip.Label className="font-mono text-[11px]">
+                                                                    {u}
+                                                                </Chip.Label>
+                                                            </Chip>
+                                                        ))}
+                                                    </div>
+                                                    <span className="text-xs text-muted tabular-nums">
+                                                        {ch.user_count ?? ch.users.length} user(s)
+                                                    </span>
+                                                </div>
+                                            ) : (
+                                                <span className="text-muted">—</span>
+                                            )}
+                                        </Table.Cell>
+                                    </Table.Row>
+                                ))}
+                            </Table.Body>
+                        </Table.Content>
+                    </Table.ScrollContainer>
+                </Table>
+            </PanelCard>
         </AppLayout>
     );
 }

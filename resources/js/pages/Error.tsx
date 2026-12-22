@@ -1,5 +1,8 @@
+import { Button } from '@heroui/react/button';
+import { Card } from '@heroui/react/card';
 import { Link } from '@inertiajs/react';
-import { Button, Flex, Result, theme } from 'antd';
+import { ArrowLeft } from 'lucide-react';
+import { LogoMark } from '@/components/ui';
 import ThemeShell from '@/layouts/ThemeShell';
 
 interface Props {
@@ -10,22 +13,24 @@ interface Props {
 }
 
 function ErrorView({ error }: Props) {
-    const { token } = theme.useToken();
-    const status = error.status === 404 ? '404' : error.status === 403 ? '403' : '500';
-
     return (
-        <Flex align="center" justify="center" style={{ minHeight: '100vh', background: token.colorBgLayout }}>
-            <Result
-                status={status}
-                title={error.status}
-                subTitle={error.message}
-                extra={
+        <div className="app-canvas flex min-h-screen items-center justify-center bg-background px-4 text-foreground">
+            <Card className="page-enter w-full max-w-md border border-border p-8 text-center shadow-surface">
+                <div className="flex justify-center">
+                    <LogoMark size={44} />
+                </div>
+                <div className="mt-5 text-5xl font-semibold tracking-tight tabular-nums">{error.status}</div>
+                <p className="mt-2 text-sm text-muted">{error.message}</p>
+                <div className="mt-6 flex justify-center">
                     <Link href="/">
-                        <Button type="primary">Back to dashboard</Button>
+                        <Button>
+                            <ArrowLeft className="size-4" />
+                            Back to dashboard
+                        </Button>
                     </Link>
-                }
-            />
-        </Flex>
+                </div>
+            </Card>
+        </div>
     );
 }
 

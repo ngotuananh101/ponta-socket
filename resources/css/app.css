@@ -1,25 +1,190 @@
 @import 'tailwindcss';
+@import '@heroui/styles';
 
 /*
- * Ant Design is the component system; Tailwind stays for small layout
- * utilities only. Tailwind v4 puts its preflight in a cascade layer, while
- * Ant Design's css-in-js output is unlayered, so Ant Design component styles
- * win over the reset without extra specificity hacks.
+ * Ponta Socket dashboard — HeroUI v3 (React Aria + Tailwind v4).
+ * Dark-first realtime operations console: deep zinc canvas, emerald accent
+ * with a cyan hint for live data, thin borders, soft shadows.
+ * Theme switching is CSS-driven: ThemeShell toggles .dark/.light +
+ * data-theme on <html>; the variables below retune HeroUI's defaults.
  */
 
 @source '../js';
-
 @source not '../../storage';
 
 @theme {
     --font-sans:
-        'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
-    --font-serif: 'Instrument Serif', ui-serif, Georgia, serif;
+        'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif, 'Apple Color Emoji',
+        'Segoe UI Emoji';
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+}
+
+:root {
+    --accent: oklch(0.6 0.15 163);
+    --accent-foreground: oklch(0.99 0.01 163);
+    --success: oklch(0.7 0.17 160);
+    --radius: 0.75rem;
+    --field-border-width: 1px;
+    --live: oklch(0.78 0.16 175);
+}
+
+.light,
+[data-theme='light'] {
+    --background: oklch(0.972 0.004 190);
+    --surface: oklch(1 0 0);
+    --surface-secondary: oklch(0.962 0.004 200);
+    --surface-tertiary: oklch(0.94 0.005 200);
+    --overlay: oklch(1 0 0);
+    --border: oklch(0.9 0.006 210);
+    --separator: oklch(0.925 0.005 210);
+    --field-background: oklch(1 0 0);
+    --field-border: oklch(0.88 0.008 210);
+    --muted: oklch(0.5 0.014 250);
+    --surface-shadow:
+        0 0 0 1px rgba(16, 24, 40, 0.05), 0 1px 2px rgba(16, 24, 40, 0.05), 0 8px 24px -16px rgba(16, 24, 40, 0.18);
+    --field-shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
+}
+
+.dark,
+[data-theme='dark'] {
+    --background: oklch(0.135 0.006 260);
+    --surface: oklch(0.185 0.007 260);
+    --surface-secondary: oklch(0.215 0.008 260);
+    --surface-tertiary: oklch(0.245 0.009 260);
+    --overlay: oklch(0.205 0.008 260);
+    --border: oklch(0.275 0.009 260);
+    --separator: oklch(0.24 0.008 260);
+    --default: oklch(0.3 0.01 260);
+    --field-background: oklch(0.16 0.007 260);
+    --field-border: oklch(0.3 0.01 260);
+    --muted: oklch(0.71 0.014 260);
+    --surface-shadow:
+        0 0 0 1px rgba(255, 255, 255, 0.05), 0 1px 2px rgba(0, 0, 0, 0.45), 0 16px 32px -24px rgba(0, 0, 0, 0.8);
+    --field-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
 html,
 body {
     margin: 0;
     min-height: 100%;
+}
+
+body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+    background: color-mix(in oklab, var(--accent) 35%, transparent);
+}
+
+/* Ambient canvas: a whisper of emerald/cyan glow at the top, both themes. */
+.app-canvas {
+    background:
+        radial-gradient(720px 320px at 85% -120px, color-mix(in oklab, var(--live) 9%, transparent), transparent 70%),
+        radial-gradient(
+            640px 300px at 10% -140px,
+            color-mix(in oklab, var(--accent) 10%, transparent),
+            transparent 70%
+        ),
+        var(--background);
+}
+
+/* Live indicator dot with a soft pulse ring. */
+.live-dot {
+    position: relative;
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 9999px;
+    background: var(--live);
+    flex-shrink: 0;
+}
+.live-dot::after {
+    content: '';
+    position: absolute;
+    inset: -4px;
+    border-radius: 9999px;
+    border: 1px solid var(--live);
+    opacity: 0.55;
+    animation: live-ping 2s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+@keyframes live-ping {
+    0% {
+        transform: scale(0.55);
+        opacity: 0.6;
+    }
+    80%,
+    100% {
+        transform: scale(1.25);
+        opacity: 0;
+    }
+}
+
+/* Page entrance */
+.page-enter {
+    animation: page-in 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes page-in {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+/* JSON viewer token colors (hand-rolled, theme aware) */
+.json-view {
+    color: var(--foreground);
+}
+.json-view .tok-key {
+    color: oklch(0.55 0.13 200);
+}
+.json-view .tok-string {
+    color: oklch(0.52 0.14 155);
+}
+.json-view .tok-number {
+    color: oklch(0.58 0.15 55);
+}
+.json-view .tok-bool {
+    color: oklch(0.55 0.18 320);
+}
+.json-view .tok-null {
+    color: var(--muted);
+    font-style: italic;
+}
+.dark .json-view .tok-key {
+    color: oklch(0.8 0.1 200);
+}
+.dark .json-view .tok-string {
+    color: oklch(0.82 0.13 155);
+}
+.dark .json-view .tok-number {
+    color: oklch(0.83 0.13 70);
+}
+.dark .json-view .tok-bool {
+    color: oklch(0.8 0.14 320);
+}
+
+/* Thin scrollbars for log/table panes */
+.thin-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklab, var(--foreground) 22%, transparent) transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .live-dot::after,
+    .page-enter {
+        animation: none;
+    }
+    *,
+    *::before,
+    *::after {
+        transition-duration: 0.01ms !important;
+    }
 }

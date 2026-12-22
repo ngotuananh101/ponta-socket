@@ -10,7 +10,7 @@ Laravel Reverb is a fine socket server, but it has no UI: you cannot see who is 
 - **Signed REST API**: trigger events, batch events, list channels, channel info, presence users, terminate a user's connections.
 - **Cache channels**: `cache-`, `private-cache-` and `presence-cache-` channels replay the last server-triggered event to new subscribers (see below).
 - **Webhooks**: per-app signed webhooks for `channel_occupied`, `channel_vacated`, `member_added`, `member_removed`, `client_event` and `cache_miss`, with retries and a delivery log in the dashboard.
-- **Dashboard** (Inertia + React + Ant Design, dark/light): overview with live counters, app management (create with secret shown once, rotate secret, enable/disable, allowed origins, per-app limits, webhook URL + events — all effective without restart), live connections with per-socket disconnect, channels with presence members, webhook deliveries with manual retry, and a debug console with a recent-event stream.
+- **Dashboard** (Inertia + React + HeroUI, dark/light): overview with live counters, app management (create with secret shown once, rotate secret, enable/disable, allowed origins, per-app limits, webhook URL + events — all effective without restart), live connections with per-socket disconnect, channels with presence members, webhook deliveries with manual retry, and a debug console with a recent-event stream.
 - **SQLite by default** for single-node self-hosting; switch to PostgreSQL/MySQL by changing the driver in `bootstrap/app.go` and `DATABASE_URL`.
 - Prometheus-style `/metrics`, health check at `/up`, audit log table for admin actions.
 
@@ -112,7 +112,7 @@ The URL must be `http` or `https`, but private/loopback targets are deliberately
 
 One Go binary, one process:
 
-- **Laravel Go** serves the dashboard (Inertia/React/Ant Design), auth, database (SQLite), migrations and console commands.
+- **Laravel Go** serves the dashboard (Inertia/React/HeroUI), auth, database (SQLite), migrations and console commands.
 - **`sockets/` package** is our own Pusher-protocol hub. It is mounted on **Bare routes** via `route.Handle` (`routes/sockets.go`): `/app/{key}` for WebSockets (route timeout disabled), `/apps/{app_id}/...` for the signed REST API, `/metrics` for Prometheus. Bare routes get no session/CSRF/prefix, and standard handlers receive the request body unread, which the signed API needs.
 - The hub lives in `services.Services`, so dashboard handlers and socket handlers share the same live state — that is what makes live connection lists and per-socket disconnect possible.
 - Apps are read from the database on connect/subscribe/REST call, so dashboard changes (rotate secret, disable, limits, origins) take effect immediately.

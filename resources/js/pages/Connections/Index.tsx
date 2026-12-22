@@ -1,12 +1,14 @@
-import { DisconnectOutlined, ReloadOutlined } from '@ant-design/icons';
+import { Avatar } from '@heroui/react/avatar';
+import { Button } from '@heroui/react/button';
+import { Chip } from '@heroui/react/chip';
+import { Spinner } from '@heroui/react/spinner';
+import { Table } from '@heroui/react/table';
 import { router } from '@inertiajs/react';
-import { Button, Card, Popconfirm, Space, Table, Tag, Typography } from 'antd';
-import type { ColumnsType } from 'antd/es/table';
+import { RefreshCw, Unplug } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { ChannelChip, ConfirmAction, LiveDot, PanelCard, TableEmpty } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import type { ConnectionInfo } from '@/types';
-
-const { Text } = Typography;
 
 export default function ConnectionsIndex({ connections }: { connections: ConnectionInfo[] }) {
     const [refreshing, setRefreshing] = useState(false);
@@ -21,103 +23,127 @@ export default function ConnectionsIndex({ connections }: { connections: Connect
         router.reload({ only: ['connections'], onFinish: () => setRefreshing(false) });
     }
 
-    const columns: ColumnsType<ConnectionInfo> = [
-        {
-            title: 'Socket',
-            key: 'socket',
-            fixed: 'left',
-            render: (_, c) => (
-                <Text code style={{ fontSize: 12 }}>
-                    {c.socket_id}
-                </Text>
-            ),
-        },
-        {
-            title: 'App',
-            key: 'app',
-            render: (_, c) => (
-                <Text code type="secondary" style={{ fontSize: 12 }}>
-                    {c.app_id}
-                </Text>
-            ),
-        },
-        { title: 'User', key: 'user', render: (_, c) => c.user_id || '—' },
-        { title: 'IP', dataIndex: 'ip', key: 'ip' },
-        {
-            title: 'Connected',
-            key: 'connected',
-            render: (_, c) => new Date(c.connected_at).toLocaleTimeString(),
-        },
-        {
-            title: 'Channels',
-            key: 'channels',
-            render: (_, c) => (
-                <div>
-                    {c.channels.length > 0 ? (
-                        <Space size={[4, 4]} wrap>
-                            {c.channels.map((ch) => (
-                                <Tag key={ch}>
-                                    <Text code style={{ fontSize: 12 }}>
-                                        {ch}
-                                    </Text>
-                                </Tag>
-                            ))}
-                        </Space>
-                    ) : (
-                        <Text type="secondary">none</Text>
-                    )}
-                    <Text
-                        type="secondary"
-                        ellipsis={{ tooltip: c.user_agent }}
-                        style={{ display: 'block', maxWidth: 420, fontSize: 12, marginTop: 4 }}
-                    >
-                        {c.user_agent}
-                    </Text>
-                </div>
-            ),
-        },
-        {
-            title: 'Actions',
-            key: 'actions',
-            fixed: 'right',
-            render: (_, c) => (
-                <Popconfirm
-                    title={`Disconnect socket ${c.socket_id}?`}
-                    okText="Disconnect"
-                    okButtonProps={{ danger: true }}
-                    onConfirm={() => router.delete(`/connections/${encodeURIComponent(c.socket_id)}`)}
-                >
-                    <Button size="small" danger icon={<DisconnectOutlined />}>
-                        Disconnect
-                    </Button>
-                </Popconfirm>
-            ),
-        },
-    ];
-
     return (
         <AppLayout title={`Live connections (${connections.length})`}>
-            <Card
+            <PanelCard
                 title="Connections"
-                extra={
-                    <Space>
-                        <Text type="secondary">Auto-refresh 5s</Text>
-                        <Button icon={<ReloadOutlined />} loading={refreshing} onClick={refresh}>
-                            Refresh
+                description="Every socket currently attached to this server"
+                flush
+                actions={
+                    <div className="flex items-center gap-3">
+                        <span className="hidden items-center gap-2 text-xs text-muted sm:inline-flex">
+                            <LiveDot /> Auto-refresh 5s
+                        </span>
+                        <Button isPending={refreshing} size="sm" variant="secondary" onPress={refresh}>
+                            {({ isPending }) => (
+                                <>
+                                    {isPending ? (
+                                        <Spinner color="current" size="sm" />
+                                    ) : (
+                                        <RefreshCw className="size-4" />
+                                    )}
+                                    Refresh
+                                </>
+                            )}
                         </Button>
-                    </Space>
+                    </div>
                 }
-                styles={{ body: { padding: 0 } }}
             >
-                <Table<ConnectionInfo>
-                    rowKey="socket_id"
-                    columns={columns}
-                    dataSource={connections}
-                    pagination={false}
-                    scroll={{ x: 'max-content' }}
-                    locale={{ emptyText: 'No live connections.' }}
-                />
-            </Card>
+                <Table>
+                    <Table.ScrollContainer>
+                        <Table.Content aria-label="Live connections" className="min-w-[960px]">
+                            <Table.Header>
+                                <Table.Column isRowHeader>Socket</Table.Column>
+                                <Table.Column>App</Table.Column>
+                                <Table.Column>User</Table.Column>
+                                <Table.Column>IP</Table.Column>
+                                <Table.Column>Connected</Table.Column>
+                                <Table.Column>Channels</Table.Column>
+                                <Table.Column className="text-right">Actions</Table.Column>
+                            </Table.Header>
+                            <Table.Body renderEmptyState={() => <TableEmpty message="No live connections." />}>
+                                {connections.map((c) => (
+                                    <Table.Row key={c.socket_id} id={c.socket_id}>
+                                        <Table.Cell>
+                                            <span className="inline-flex items-center gap-2">
+                                                <LiveDot />
+                                                <code className="font-mono text-xs font-medium">{c.socket_id}</code>
+                                            </span>
+                                        </Table.Cell>
+                                        <Table.Cell>
+                                            <code className="font-mono text-xs text-muted">{c.app_id}</code>
+                                        </Table.Cell>
+                                        <Table.Cell>
+                                            {c.user_id ? (
+                                                <span className="inline-flex items-center gap-2">
+                                                    <Avatar color="accent" size="sm">
+                                                        <Avatar.Fallback>
+                                                            {c.user_id.slice(0, 2).toUpperCase()}
+                                                        </Avatar.Fallback>
+                                                    </Avatar>
+                                                    <span className="font-mono text-xs">{c.user_id}</span>
+                                                </span>
+                                            ) : (
+                                                <span className="text-muted">—</span>
+                                            )}
+                                        </Table.Cell>
+                                        <Table.Cell>
+                                            <span className="font-mono text-xs tabular-nums">{c.ip}</span>
+                                        </Table.Cell>
+                                        <Table.Cell>
+                                            <span className="tabular-nums whitespace-nowrap">
+                                                {new Date(c.connected_at).toLocaleTimeString()}
+                                            </span>
+                                        </Table.Cell>
+                                        <Table.Cell>
+                                            <div className="max-w-[420px]">
+                                                {c.channels.length > 0 ? (
+                                                    <div className="flex flex-wrap gap-1.5">
+                                                        {c.channels.map((ch) => (
+                                                            <ChannelChip key={ch} name={ch} />
+                                                        ))}
+                                                    </div>
+                                                ) : (
+                                                    <span className="text-sm text-muted">none</span>
+                                                )}
+                                                <p className="mt-1.5 truncate text-xs text-muted" title={c.user_agent}>
+                                                    {c.user_agent}
+                                                </p>
+                                            </div>
+                                        </Table.Cell>
+                                        <Table.Cell className="text-right">
+                                            <ConfirmAction
+                                                danger
+                                                title={`Disconnect socket ${c.socket_id}?`}
+                                                description="The client will be dropped immediately. It may reconnect on its own."
+                                                confirmLabel="Disconnect"
+                                                onConfirm={() =>
+                                                    router.delete(`/connections/${encodeURIComponent(c.socket_id)}`)
+                                                }
+                                                trigger={
+                                                    <Button size="sm" variant="danger-soft">
+                                                        <Unplug className="size-4" />
+                                                        Disconnect
+                                                    </Button>
+                                                }
+                                            />
+                                        </Table.Cell>
+                                    </Table.Row>
+                                ))}
+                            </Table.Body>
+                        </Table.Content>
+                    </Table.ScrollContainer>
+                </Table>
+            </PanelCard>
+            {connections.length > 0 && (
+                <div className="mt-3 flex justify-end">
+                    <Chip size="sm" variant="soft">
+                        <Chip.Label className="tabular-nums">
+                            {connections.reduce((sum, c) => sum + c.channels.length, 0)} channel subscription(s)
+                        </Chip.Label>
+                    </Chip>
+                </div>
+            )}
         </AppLayout>
     );
 }
