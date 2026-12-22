@@ -1,3 +1,7 @@
+import { Link } from '@inertiajs/react';
+import { Button, Flex, Result, theme } from 'antd';
+import ThemeShell from '@/layouts/ThemeShell';
+
 interface Props {
     error: {
         status: number;
@@ -5,17 +9,30 @@ interface Props {
     };
 }
 
+function ErrorView({ error }: Props) {
+    const { token } = theme.useToken();
+    const status = error.status === 404 ? '404' : error.status === 403 ? '403' : '500';
+
+    return (
+        <Flex align="center" justify="center" style={{ minHeight: '100vh', background: token.colorBgLayout }}>
+            <Result
+                status={status}
+                title={error.status}
+                subTitle={error.message}
+                extra={
+                    <Link href="/">
+                        <Button type="primary">Back to dashboard</Button>
+                    </Link>
+                }
+            />
+        </Flex>
+    );
+}
+
 export default function Error({ error }: Props) {
     return (
-        <>
-            <div className="flex min-h-screen items-center justify-center bg-white px-6 text-[#1b1b18]">
-                <main className="flex items-center gap-4 text-[#706f6c]">
-                    <span className="border-r border-[#1b1b18]/10 pr-4 text-lg font-medium text-[#1b1b18]">
-                        {error.status}
-                    </span>
-                    <p className="text-sm">{error.message}</p>
-                </main>
-            </div>
-        </>
+        <ThemeShell>
+            <ErrorView error={error} />
+        </ThemeShell>
     );
 }

@@ -1,9 +1,30 @@
+import { DeleteOutlined, EditOutlined, KeyOutlined, PlusOutlined } from '@ant-design/icons';
 import { router, useForm, usePage } from '@inertiajs/react';
+import {
+    Alert,
+    Button,
+    Card,
+    Checkbox,
+    Col,
+    Form,
+    Input,
+    InputNumber,
+    Modal,
+    Popconfirm,
+    Row,
+    Space,
+    Switch,
+    Table,
+    Tag,
+    Typography,
+} from 'antd';
+import type { ColumnsType } from 'antd/es/table';
 import { useState } from 'react';
-import type { FormEvent } from 'react';
-import AppLayout, { Card, dangerBtn, ghostBtn, inputClass, labelClass, primaryBtn } from '@/layouts/AppLayout';
+import AppLayout from '@/layouts/AppLayout';
 import { WEBHOOK_EVENTS } from '@/types';
 import type { AppStat, CreatedApp } from '@/types';
+
+const { Text } = Typography;
 
 interface Props {
     apps: AppStat[];
@@ -37,17 +58,19 @@ export default function AppsIndex({ apps }: Props) {
     const page = usePage<Props>();
     const created = page.flash?.createdApp as CreatedApp | undefined;
     const [editing, setEditing] = useState<AppStat | null>(null);
-    const [showCreate, setShowCreate] = useState(false);
+    const [showForm, setShowForm] = useState(false);
     const form = useForm<AppFormData>({ ...emptyForm });
 
     function startCreate() {
         setEditing(null);
+        form.clearErrors();
         form.setData({ ...emptyForm });
-        setShowCreate(true);
+        setShowForm(true);
     }
 
     function startEdit(app: AppStat) {
         setEditing(app);
+        form.clearErrors();
         form.setData({
             name: app.name,
             allowed_origins: app.allowed_origins.join(', '),
@@ -58,12 +81,11 @@ export default function AppsIndex({ apps }: Props) {
             webhook_url: app.webhook_url ?? '',
             webhook_events: app.webhook_events ?? [],
         });
-        setShowCreate(true);
+        setShowForm(true);
     }
 
-    function submit(e: FormEvent) {
-        e.preventDefault();
-        const done = { onSuccess: () => setShowCreate(false) };
+    function submit() {
+        const done = { onSuccess: () => setShowForm(false) };
         if (editing) {
             form.put(`/apps/${editing.id}`, done);
         } else {
@@ -71,177 +93,254 @@ export default function AppsIndex({ apps }: Props) {
         }
     }
 
+    const columns: ColumnsType<AppStat> = [
+        {
+            title: 'App',
+            key: 'app',
+            fixed: 'left',
+            render: (_, app) => (
+                <div>
+                    <div style={{ fontWeight: 550 }}>{app.name}</div>
+                    <Text type="secondary" code style={{ fontSize: 12 }}>
+                        {app.app_id}
+                    </Text>
+                </div>
+            ),
+        },
+        {
+            title: 'Key',
+            key: 'key',
+            render: (_, app) => (
+                <Text code copyable={{ text: app.key }} style={{ fontSize: 12 }}>
+                    {app.key}
+                </Text>
+            ),
+        },
+        {
+            title: 'Origins',
+            key: 'origins',
+            render: (_, app) => app.allowed_origins.join(', ') || '—',
+        },
+        {
+            title: 'Live',
+            key: 'live',
+            render: (_, app) => `${app.connections} conn · ${app.channels} ch`,
+        },
+        {
+            title: 'Webhook',
+            key: 'webhook',
+            render: (_, app) =>
+                app.webhook_url ? (
+                    <div style={{ maxWidth: 220 }}>
+                        <Text code ellipsis={{ tooltip: app.webhook_url }} style={{ fontSize: 12, display: 'block' }}>
+                            {app.webhook_url}
+                        </Text>
+                        <Text type="secondary" style={{ fontSize: 12 }}>
+                            {app.webhook_events.length} event(s)
+                        </Text>
+                    </div>
+                ) : (
+                    '—'
+                ),
+        },
+        {
+            title: 'Status',
+            key: 'status',
+            render: (_, app) => (app.enabled ? <Tag color="success">Enabled</Tag> : <Tag color="error">Disabled</Tag>),
+        },
+        {
+            title: 'Actions',
+            key: 'actions',
+            fixed: 'right',
+            render: (_, app) => (
+                <Space wrap>
+                    <Button size="small" icon={<EditOutlined />} onClick={() => startEdit(app)}>
+                        Edit
+                    </Button>
+                    <Popconfirm
+                        title={`Rotate secret for ${app.name}?`}
+                        description="Existing backends must be updated immediately."
+                        okText="Rotate"
+                        onConfirm={() => router.post(`/apps/${app.id}/rotate-secret`)}
+                    >
+                        <Button size="small" icon={<KeyOutlined />}>
+                            Rotate secret
+                        </Button>
+                    </Popconfirm>
+                    <Popconfirm
+                        title={`Delete ${app.name}?`}
+                        description="Live connections will be dropped."
+                        okText="Delete"
+                        okButtonProps={{ danger: true }}
+                        onConfirm={() => router.delete(`/apps/${app.id}`)}
+                    >
+                        <Button size="small" danger icon={<DeleteOutlined />}>
+                            Delete
+                        </Button>
+                    </Popconfirm>
+                </Space>
+            ),
+        },
+    ];
+
     return (
         <AppLayout title="Apps">
             {created && (
-                <Card className="mb-6 border-emerald-900 bg-emerald-950/40 p-4">
-                    <div className="mb-2 font-medium text-emerald-300">
-                        Credentials for “{created.name}” — copy the secret now, it will not be shown again.
-                    </div>
-                    <pre className="overflow-x-auto rounded bg-zinc-950 p-3 font-mono text-xs text-zinc-200">
-                        {`app_id: ${created.app_id}\nkey:    ${created.key}\nsecret: ${created.secret}`}
-                    </pre>
-                </Card>
+                <Alert
+                    type="success"
+                    showIcon
+                    style={{ marginBottom: 16 }}
+                    message={`Credentials for “${created.name}” — copy the secret now, it will not be shown again.`}
+                    description={
+                        <Space direction="vertical" size={2}>
+                            <Text>
+                                app_id:{' '}
+                                <Text code copyable>
+                                    {created.app_id}
+                                </Text>
+                            </Text>
+                            <Text>
+                                key:{' '}
+                                <Text code copyable>
+                                    {created.key}
+                                </Text>
+                            </Text>
+                            <Text>
+                                secret:{' '}
+                                <Text code copyable>
+                                    {created.secret}
+                                </Text>
+                            </Text>
+                        </Space>
+                    }
+                />
             )}
 
-            <div className="mb-4 flex justify-end">
-                <button onClick={startCreate} className={primaryBtn}>
-                    New app
-                </button>
-            </div>
-
-            {showCreate && (
-                <Card className="mb-6 p-5">
-                    <h2 className="mb-4 font-medium">{editing ? `Edit ${editing.name}` : 'Create app'}</h2>
-                    <form onSubmit={submit} className="grid gap-4 md:grid-cols-2">
-                        <div>
-                            <label className={labelClass}>Name</label>
-                            <input className={inputClass} value={form.data.name} onChange={(e) => form.setData('name', e.target.value)} required />
-                            {form.errors.name && <p className="mt-1 text-xs text-red-400">{form.errors.name}</p>}
-                        </div>
-                        <div>
-                            <label className={labelClass}>Allowed origins (comma separated, * for all)</label>
-                            <input
-                                className={inputClass}
-                                value={form.data.allowed_origins}
-                                onChange={(e) => form.setData('allowed_origins', e.target.value)}
-                                placeholder="example.com, *.example.com"
-                            />
-                        </div>
-                        <div>
-                            <label className={labelClass}>Max connections (0 = unlimited)</label>
-                            <input type="number" min={0} className={inputClass} value={form.data.max_connections} onChange={(e) => form.setData('max_connections', Number(e.target.value))} />
-                        </div>
-                        <div>
-                            <label className={labelClass}>Max channels per connection</label>
-                            <input type="number" min={1} className={inputClass} value={form.data.max_channels_per_connection} onChange={(e) => form.setData('max_channels_per_connection', Number(e.target.value))} />
-                        </div>
-                        <div>
-                            <label className={labelClass}>Max message size (bytes)</label>
-                            <input type="number" min={256} className={inputClass} value={form.data.max_message_size} onChange={(e) => form.setData('max_message_size', Number(e.target.value))} />
-                        </div>
-                        <div className="md:col-span-2">
-                            <label className={labelClass}>Webhook URL (empty = webhooks off)</label>
-                            <input
-                                className={inputClass}
-                                value={form.data.webhook_url}
-                                onChange={(e) => form.setData('webhook_url', e.target.value)}
-                                placeholder="https://example.com/pusher/webhook"
-                            />
-                            {form.errors.webhook_url && <p className="mt-1 text-xs text-red-400">{form.errors.webhook_url}</p>}
-                        </div>
-                        <fieldset className="md:col-span-2">
-                            <legend className={labelClass}>Webhook events</legend>
-                            <div className="flex flex-wrap gap-x-5 gap-y-2">
-                                {WEBHOOK_EVENTS.map((event) => (
-                                    <label key={event} className="flex items-center gap-2 text-sm text-zinc-300">
-                                        <input
-                                            type="checkbox"
-                                            checked={form.data.webhook_events.includes(event)}
-                                            onChange={(e) =>
-                                                form.setData(
-                                                    'webhook_events',
-                                                    e.target.checked
-                                                        ? [...form.data.webhook_events, event]
-                                                        : form.data.webhook_events.filter((x) => x !== event),
-                                                )
-                                            }
-                                            className="rounded border-zinc-700 bg-zinc-900"
-                                        />
-                                        <span className="font-mono text-xs">{event}</span>
-                                    </label>
-                                ))}
-                            </div>
-                        </fieldset>
-                        <label className="flex items-end gap-2 pb-2 text-sm text-zinc-300">
-                            <input type="checkbox" checked={form.data.enabled} onChange={(e) => form.setData('enabled', e.target.checked)} className="rounded border-zinc-700 bg-zinc-900" />
-                            Enabled
-                        </label>
-                        <div className="flex gap-2 md:col-span-2">
-                            <button type="submit" disabled={form.processing} className={primaryBtn}>
-                                {editing ? 'Save changes' : 'Create app'}
-                            </button>
-                            <button type="button" onClick={() => setShowCreate(false)} className={ghostBtn}>
-                                Cancel
-                            </button>
-                        </div>
-                    </form>
-                </Card>
-            )}
-
-            <Card>
-                <table className="w-full text-left text-sm">
-                    <thead className="border-b border-zinc-800 text-xs text-zinc-500">
-                        <tr>
-                            <th className="px-4 py-3 font-medium">App</th>
-                            <th className="px-4 py-3 font-medium">Key</th>
-                            <th className="px-4 py-3 font-medium">Origins</th>
-                            <th className="px-4 py-3 font-medium">Live</th>
-                            <th className="px-4 py-3 font-medium">Webhook</th>
-                            <th className="px-4 py-3 font-medium">Status</th>
-                            <th className="px-4 py-3 font-medium">Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {apps.map((app) => (
-                            <tr key={app.id} className="border-b border-zinc-800/60 last:border-0">
-                                <td className="px-4 py-3">
-                                    <div className="font-medium">{app.name}</div>
-                                    <div className="font-mono text-xs text-zinc-500">{app.app_id}</div>
-                                </td>
-                                <td className="px-4 py-3 font-mono text-xs text-zinc-400">{app.key}</td>
-                                <td className="px-4 py-3 text-xs text-zinc-400">{app.allowed_origins.join(', ') || '—'}</td>
-                                <td className="px-4 py-3 tabular-nums">
-                                    {app.connections} conn · {app.channels} ch
-                                </td>
-                                <td className="max-w-48 px-4 py-3 text-xs text-zinc-400">
-                                    {app.webhook_url ? (
-                                        <>
-                                            <div className="truncate font-mono" title={app.webhook_url}>{app.webhook_url}</div>
-                                            <div className="text-zinc-500">{app.webhook_events.length} event(s)</div>
-                                        </>
-                                    ) : (
-                                        '—'
-                                    )}
-                                </td>
-                                <td className="px-4 py-3">
-                                    <span className={app.enabled ? 'text-emerald-400' : 'text-red-400'}>{app.enabled ? 'Enabled' : 'Disabled'}</span>
-                                </td>
-                                <td className="px-4 py-3">
-                                    <div className="flex flex-wrap gap-2">
-                                        <button onClick={() => startEdit(app)} className={ghostBtn}>Edit</button>
-                                        <button
-                                            onClick={() => {
-                                                if (confirm(`Rotate secret for ${app.name}? Existing backends must be updated immediately.`)) {
-                                                    router.post(`/apps/${app.id}/rotate-secret`);
-                                                }
-                                            }}
-                                            className={ghostBtn}
-                                        >
-                                            Rotate secret
-                                        </button>
-                                        <button
-                                            onClick={() => {
-                                                if (confirm(`Delete ${app.name}? Live connections will be dropped.`)) {
-                                                    router.delete(`/apps/${app.id}`);
-                                                }
-                                            }}
-                                            className={dangerBtn}
-                                        >
-                                            Delete
-                                        </button>
-                                    </div>
-                                </td>
-                            </tr>
-                        ))}
-                        {apps.length === 0 && (
-                            <tr>
-                                <td colSpan={7} className="px-4 py-8 text-center text-zinc-500">No apps yet.</td>
-                            </tr>
-                        )}
-                    </tbody>
-                </table>
+            <Card
+                title="Socket apps"
+                extra={
+                    <Button type="primary" icon={<PlusOutlined />} onClick={startCreate}>
+                        New app
+                    </Button>
+                }
+                styles={{ body: { padding: 0 } }}
+            >
+                <Table<AppStat>
+                    rowKey="id"
+                    columns={columns}
+                    dataSource={apps}
+                    pagination={false}
+                    scroll={{ x: 'max-content' }}
+                    locale={{ emptyText: 'No apps yet.' }}
+                />
             </Card>
+
+            <Modal
+                title={editing ? `Edit ${editing.name}` : 'Create app'}
+                open={showForm}
+                onOk={submit}
+                onCancel={() => setShowForm(false)}
+                okText={editing ? 'Save changes' : 'Create app'}
+                confirmLoading={form.processing}
+                width={760}
+                destroyOnHidden
+            >
+                <Form layout="vertical" requiredMark={false} style={{ marginTop: 16 }}>
+                    <Row gutter={16}>
+                        <Col xs={24} md={12}>
+                            <Form.Item
+                                label="Name"
+                                validateStatus={form.errors.name ? 'error' : undefined}
+                                help={form.errors.name}
+                            >
+                                <Input
+                                    value={form.data.name}
+                                    onChange={(e) => form.setData('name', e.target.value)}
+                                    required
+                                />
+                            </Form.Item>
+                        </Col>
+                        <Col xs={24} md={12}>
+                            <Form.Item label="Allowed origins (comma separated, * for all)">
+                                <Input
+                                    value={form.data.allowed_origins}
+                                    onChange={(e) => form.setData('allowed_origins', e.target.value)}
+                                    placeholder="example.com, *.example.com"
+                                />
+                            </Form.Item>
+                        </Col>
+                        <Col xs={24} md={8}>
+                            <Form.Item label="Max connections (0 = unlimited)">
+                                <InputNumber
+                                    min={0}
+                                    style={{ width: '100%' }}
+                                    value={form.data.max_connections}
+                                    onChange={(v) => form.setData('max_connections', v ?? 0)}
+                                />
+                            </Form.Item>
+                        </Col>
+                        <Col xs={24} md={8}>
+                            <Form.Item label="Max channels per connection">
+                                <InputNumber
+                                    min={1}
+                                    style={{ width: '100%' }}
+                                    value={form.data.max_channels_per_connection}
+                                    onChange={(v) => form.setData('max_channels_per_connection', v ?? 1)}
+                                />
+                            </Form.Item>
+                        </Col>
+                        <Col xs={24} md={8}>
+                            <Form.Item label="Max message size (bytes)">
+                                <InputNumber
+                                    min={256}
+                                    style={{ width: '100%' }}
+                                    value={form.data.max_message_size}
+                                    onChange={(v) => form.setData('max_message_size', v ?? 256)}
+                                />
+                            </Form.Item>
+                        </Col>
+                        <Col span={24}>
+                            <Form.Item
+                                label="Webhook URL (empty = webhooks off)"
+                                validateStatus={form.errors.webhook_url ? 'error' : undefined}
+                                help={form.errors.webhook_url}
+                            >
+                                <Input
+                                    value={form.data.webhook_url}
+                                    onChange={(e) => form.setData('webhook_url', e.target.value)}
+                                    placeholder="https://example.com/pusher/webhook"
+                                />
+                            </Form.Item>
+                        </Col>
+                        <Col span={24}>
+                            <Form.Item label="Webhook events">
+                                <Checkbox.Group
+                                    value={form.data.webhook_events}
+                                    onChange={(values) => form.setData('webhook_events', values as string[])}
+                                    options={WEBHOOK_EVENTS.map((event) => ({
+                                        label: (
+                                            <Text code style={{ fontSize: 12 }}>
+                                                {event}
+                                            </Text>
+                                        ),
+                                        value: event,
+                                    }))}
+                                />
+                            </Form.Item>
+                        </Col>
+                        <Col span={24}>
+                            <Form.Item label="Enabled">
+                                <Switch
+                                    checked={form.data.enabled}
+                                    onChange={(checked) => form.setData('enabled', checked)}
+                                    checkedChildren="On"
+                                    unCheckedChildren="Off"
+                                />
+                            </Form.Item>
+                        </Col>
+                    </Row>
+                </Form>
+            </Modal>
         </AppLayout>
     );
 }

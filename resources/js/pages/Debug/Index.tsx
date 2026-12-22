@@ -1,8 +1,27 @@
+import { PauseCircleOutlined, PlayCircleOutlined, SendOutlined } from '@ant-design/icons';
 import { router, useForm, usePage } from '@inertiajs/react';
+import {
+    Alert,
+    Button,
+    Card,
+    Col,
+    Empty,
+    Flex,
+    Form,
+    Input,
+    List,
+    Row,
+    Select,
+    Space,
+    Tag,
+    Typography,
+    theme,
+} from 'antd';
 import { useEffect, useState } from 'react';
-import type { FormEvent } from 'react';
-import AppLayout, { Card, inputClass, labelClass, primaryBtn } from '@/layouts/AppLayout';
+import AppLayout from '@/layouts/AppLayout';
 import type { EventRecord, SocketApp } from '@/types';
+
+const { Text } = Typography;
 
 interface Props {
     apps: SocketApp[];
@@ -10,10 +29,19 @@ interface Props {
     [key: string]: unknown;
 }
 
+function prettyData(data: string): string {
+    try {
+        return JSON.stringify(JSON.parse(data), null, 2);
+    } catch {
+        return data;
+    }
+}
+
 export default function DebugIndex({ apps, events }: Props) {
     const page = usePage<Props>();
     const delivered = page.flash?.status;
     const [paused, setPaused] = useState(false);
+    const { token } = theme.useToken();
     const form = useForm({
         app_id: apps[0]?.app_id ?? '',
         channel: 'public-test',
@@ -27,73 +55,135 @@ export default function DebugIndex({ apps, events }: Props) {
         return () => clearInterval(id);
     }, [paused]);
 
-    function submit(e: FormEvent) {
-        e.preventDefault();
-        form.post('/debug/publish', { preserveScroll: true });
-    }
-
     return (
         <AppLayout title="Debug Console">
-            <div className="grid gap-6 xl:grid-cols-[380px_1fr]">
-                <Card className="h-fit p-5">
-                    <h2 className="mb-4 font-medium">Publish test event</h2>
-                    <form onSubmit={submit} className="space-y-4">
-                        <div>
-                            <label className={labelClass}>App</label>
-                            <select className={inputClass} value={form.data.app_id} onChange={(e) => form.setData('app_id', e.target.value)}>
-                                {apps.map((app) => (
-                                    <option key={app.id} value={app.app_id}>
-                                        {app.name} ({app.app_id})
-                                    </option>
-                                ))}
-                            </select>
-                            {form.errors.app_id && <p className="mt-1 text-xs text-red-400">{form.errors.app_id}</p>}
+            <Row gutter={[16, 16]}>
+                <Col xs={24} xl={8}>
+                    <Card title="Publish test event">
+                        <Form
+                            layout="vertical"
+                            requiredMark={false}
+                            onFinish={() => form.post('/debug/publish', { preserveScroll: true })}
+                        >
+                            <Form.Item
+                                label="App"
+                                validateStatus={form.errors.app_id ? 'error' : undefined}
+                                help={form.errors.app_id}
+                            >
+                                <Select
+                                    value={form.data.app_id || undefined}
+                                    onChange={(v) => form.setData('app_id', v)}
+                                    placeholder="Select an app"
+                                    options={apps.map((app) => ({
+                                        value: app.app_id,
+                                        label: `${app.name} (${app.app_id})`,
+                                    }))}
+                                />
+                            </Form.Item>
+                            <Form.Item label="Channel">
+                                <Input
+                                    value={form.data.channel}
+                                    onChange={(e) => form.setData('channel', e.target.value)}
+                                    required
+                                />
+                            </Form.Item>
+                            <Form.Item label="Event">
+                                <Input
+                                    value={form.data.event}
+                                    onChange={(e) => form.setData('event', e.target.value)}
+                                    required
+                                />
+                            </Form.Item>
+                            <Form.Item
+                                label="Data (JSON)"
+                                validateStatus={form.errors.data ? 'error' : undefined}
+                                help={form.errors.data}
+                            >
+                                <Input.TextArea
+                                    rows={6}
+                                    value={form.data.data}
+                                    onChange={(e) => form.setData('data', e.target.value)}
+                                    style={{ fontFamily: token.fontFamilyCode }}
+                                />
+                            </Form.Item>
+                            <Button
+                                type="primary"
+                                htmlType="submit"
+                                icon={<SendOutlined />}
+                                loading={form.processing}
+                                disabled={apps.length === 0}
+                            >
+                                Publish
+                            </Button>
+                            {typeof delivered === 'number' && (
+                                <Alert
+                                    type="success"
+                                    showIcon
+                                    style={{ marginTop: 16 }}
+                                    message={`Delivered to ${delivered} connection(s).`}
+                                />
+                            )}
+                        </Form>
+                    </Card>
+                </Col>
+                <Col xs={24} xl={16}>
+                    <Card
+                        title="Recent events"
+                        extra={
+                            <Space>
+                                <Text type="secondary">{paused ? 'Paused' : 'Auto-refresh 3s'}</Text>
+                                <Button
+                                    icon={paused ? <PlayCircleOutlined /> : <PauseCircleOutlined />}
+                                    onClick={() => setPaused(!paused)}
+                                >
+                                    {paused ? 'Resume' : 'Pause'}
+                                </Button>
+                            </Space>
+                        }
+                        styles={{ body: { padding: 0 } }}
+                    >
+                        <div style={{ maxHeight: '70vh', overflowY: 'auto' }}>
+                            <List
+                                dataSource={events}
+                                locale={{ emptyText: <Empty description="No events yet." /> }}
+                                renderItem={(ev, i) => (
+                                    <List.Item key={`${ev.time}-${i}`} style={{ paddingInline: 20 }}>
+                                        <div style={{ width: '100%' }}>
+                                            <Flex align="baseline" gap={8} wrap>
+                                                <Text code strong>
+                                                    {ev.event}
+                                                </Text>
+                                                <Text code type="secondary" style={{ fontSize: 12 }}>
+                                                    {ev.channel}
+                                                </Text>
+                                                <Tag>{ev.source}</Tag>
+                                                <Text type="secondary" style={{ marginLeft: 'auto', fontSize: 12 }}>
+                                                    {new Date(ev.time).toLocaleTimeString()}
+                                                </Text>
+                                            </Flex>
+                                            <pre
+                                                style={{
+                                                    margin: '8px 0 0',
+                                                    padding: 10,
+                                                    borderRadius: token.borderRadius,
+                                                    background: token.colorFillQuaternary,
+                                                    fontFamily: token.fontFamilyCode,
+                                                    fontSize: 12,
+                                                    overflowX: 'auto',
+                                                    whiteSpace: 'pre-wrap',
+                                                    wordBreak: 'break-word',
+                                                }}
+                                            >
+                                                {prettyData(ev.data)}
+                                            </pre>
+                                        </div>
+                                    </List.Item>
+                                )}
+                            />
                         </div>
-                        <div>
-                            <label className={labelClass}>Channel</label>
-                            <input className={inputClass} value={form.data.channel} onChange={(e) => form.setData('channel', e.target.value)} required />
-                        </div>
-                        <div>
-                            <label className={labelClass}>Event</label>
-                            <input className={inputClass} value={form.data.event} onChange={(e) => form.setData('event', e.target.value)} required />
-                        </div>
-                        <div>
-                            <label className={labelClass}>Data (JSON)</label>
-                            <textarea rows={6} className={`${inputClass} font-mono`} value={form.data.data} onChange={(e) => form.setData('data', e.target.value)} />
-                            {form.errors.data && <p className="mt-1 text-xs text-red-400">{form.errors.data}</p>}
-                        </div>
-                        <button type="submit" disabled={form.processing || apps.length === 0} className={primaryBtn}>
-                            Publish
-                        </button>
-                        {typeof delivered === 'number' && (
-                            <p className="text-sm text-emerald-400">Delivered to {delivered} connection(s).</p>
-                        )}
-                    </form>
-                </Card>
-
-                <Card>
-                    <div className="flex items-center justify-between border-b border-zinc-800 px-4 py-3">
-                        <h2 className="font-medium">Recent events</h2>
-                        <button onClick={() => setPaused(!paused)} className="rounded-md border border-zinc-700 px-3 py-1.5 text-xs text-zinc-300 hover:bg-zinc-800">
-                            {paused ? 'Resume' : 'Pause'}
-                        </button>
-                    </div>
-                    <div className="max-h-[70vh] overflow-y-auto">
-                        {events.map((ev, i) => (
-                            <div key={`${ev.time}-${i}`} className="border-b border-zinc-800/60 px-4 py-3 last:border-0">
-                                <div className="flex flex-wrap items-baseline gap-2 text-sm">
-                                    <span className="font-mono font-medium">{ev.event}</span>
-                                    <span className="font-mono text-xs text-zinc-500">{ev.channel}</span>
-                                    <span className="rounded bg-zinc-800 px-2 py-0.5 text-xs text-zinc-400">{ev.source}</span>
-                                    <span className="ml-auto text-xs text-zinc-600">{new Date(ev.time).toLocaleTimeString()}</span>
-                                </div>
-                                <pre className="mt-1 overflow-x-auto font-mono text-xs text-zinc-400">{ev.data}</pre>
-                            </div>
-                        ))}
-                        {events.length === 0 && <div className="px-4 py-8 text-center text-sm text-zinc-500">No events yet.</div>}
-                    </div>
-                </Card>
-            </div>
+                    </Card>
+                </Col>
+            </Row>
         </AppLayout>
     );
 }
