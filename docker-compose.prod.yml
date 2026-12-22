@@ -6,7 +6,11 @@ name: ponta-socket
 
 services:
   app:
-    build: .
+    build:
+      context: .
+      # Build on the host network: some VPS Docker bridges cannot reach
+      # the internet (apk/npm/go downloads fail) while the host can.
+      network: host
     restart: unless-stopped
     env_file: .env
     environment:

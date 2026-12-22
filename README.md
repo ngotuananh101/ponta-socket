@@ -46,7 +46,10 @@ Or with Docker: `docker compose up --build` (SQLite data persists in the `storag
 ## Deploy on a VPS (Docker Compose)
 
 Domain/HTTPS/reverse proxy in front of the app port is your own layer; this
-stack only runs the app and publishes one port.
+stack only runs the app and publishes one port. The image builds with host
+networking (`build.network: host`) because some VPS Docker bridges cannot
+reach the internet for package downloads while the host can; only build code
+from this repo that way.
 
 ```sh
 git clone <repo> ponta-socket && cd ponta-socket
