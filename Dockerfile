@@ -28,6 +28,6 @@ ENV SERVER_HOST=0.0.0.0 SERVER_PORT=8000 APP_ENV=production APP_DEBUG=false
 EXPOSE 8000
 VOLUME ["/app/storage"]
 # Migrations/seeding are explicit deploy steps, e.g.:
-#   docker compose run --rm app ./server migrate
-#   docker compose run --rm app ./server db:seed
+#   docker compose run --rm app ./server migrate --force
+#   docker compose run --rm app ./server db:seed --force
 CMD ["./server"]

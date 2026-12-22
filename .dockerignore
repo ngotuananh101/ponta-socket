@@ -8,3 +8,7 @@ docs
 .env
 app
 app.exe
+storage/framework/air
+storage/framework/air-queue
+storage/database.sqlite-wal
+storage/database.sqlite-shm

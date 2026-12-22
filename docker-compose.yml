@@ -4,6 +4,7 @@ services:
     ports:
       - "8000:8000"
     environment:
+      APP_URL: ${APP_URL:-http://localhost:8000}
       APP_KEY: ${APP_KEY:?set APP_KEY (laravel key:generate)}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
