@@ -222,7 +222,6 @@ func TestRedisScalingTwoNodes(t *testing.T) {
 	hubA.WaitWebhooks()
 	hubB.WaitWebhooks()
 	mu.Lock()
-	defer mu.Unlock()
 	for key, want := range map[string]int{
 		"channel_occupied:public-news":   1,
 		"channel_occupied:presence-room": 1,
@@ -234,5 +233,17 @@ func TestRedisScalingTwoNodes(t *testing.T) {
 		if webhooks[key] != want {
 			t.Fatalf("webhook %s = %d, want %d (all: %v)", key, webhooks[key], want, webhooks)
 		}
+	}
+	mu.Unlock()
+
+	// Disable/delete app on A closes sockets on B and clears cache.
+	hubA.DisconnectApp(app.ID)
+	if f := bCache.read(t); f.Event != "pusher:error" {
+		t.Fatalf("expected app-disable frame on B, got %s", f.Event)
+	}
+	bAfter := dial(t, srvB)
+	bAfter.subscribe(t, "cache-news")
+	if f := bAfter.read(t); f.Event != "pusher:cache_miss" {
+		t.Fatalf("cache should be cleared cross-node, got %s", f.Event)
 	}
 }

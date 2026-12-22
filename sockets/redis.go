@@ -427,7 +427,7 @@ func (h *Hub) registrySync(c *connection) {
 	}
 	ctx, cancel := h.cluster.opCtx()
 	defer cancel()
-	if err := h.cluster.rdb.Set(ctx, connKey(c.socketID), raw, memberTTL).Err(); err != nil {
+	if err := h.cluster.rdb.Set(ctx, connKey(c.socketID), raw, memberTTL).Err(); err != nil && h.cluster.ctx.Err() == nil {
 		log.Printf("sockets: redis registry sync failed (degraded): %v", err)
 	}
 }
@@ -756,7 +756,7 @@ func (h *Hub) enqueueWebhookStream(job webhookJob) bool {
 		defer cancel()
 		if err := h.cluster.rdb.XAdd(ctx, &redis.XAddArgs{
 			Stream: redisWebhookKey, Values: map[string]any{"job": string(raw)},
-		}).Err(); err != nil {
+		}).Err(); err != nil && h.cluster.ctx.Err() == nil {
 			log.Printf("sockets: redis webhook enqueue failed, delivering locally: %v", err)
 			h.deliverWebhook(job.app, job.payload, job.events)
 		}
