@@ -138,10 +138,7 @@ export default function Dashboard({ overview, apps }: Props) {
     return (
         <AppLayout title="Overview">
             <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-                <div>
-                    <h2 className="text-xl font-semibold tracking-tight">Realtime at a glance</h2>
-                    <p className="mt-1 text-sm text-muted">Live counters across every app on this server.</p>
-                </div>
+                <p className="text-sm text-muted">Live counters across every app on this server.</p>
                 <span className="inline-flex items-center gap-2 text-xs text-muted">
                     <LiveDot /> Auto-refresh every 5s
                 </span>
@@ -151,7 +148,7 @@ export default function Dashboard({ overview, apps }: Props) {
                 {stats.map((stat) => (
                     <Card
                         key={stat.key}
-                        className="border border-border p-4 shadow-surface transition-transform duration-200 hover:-translate-y-0.5"
+                        className="border border-separator/70 p-4 transition-transform duration-200 hover:-translate-y-0.5"
                     >
                         <div className="flex items-start justify-between gap-2">
                             <span className="inline-flex size-9 items-center justify-center rounded-xl bg-accent-soft text-accent-soft-foreground">

@@ -89,7 +89,7 @@ export function PanelCard({
     children: ReactNode;
 }) {
     return (
-        <Card className="overflow-hidden border border-border p-0 shadow-surface">
+        <Card className="overflow-hidden border border-separator/70 p-0">
             <Card.Header className="flex flex-row flex-wrap items-center gap-3 px-5 pt-4 pb-3">
                 <div className="min-w-0 flex-1">
                     <Card.Title className="text-[15px] font-semibold tracking-tight">{title}</Card.Title>
