@@ -3,8 +3,8 @@
 
 /*
  * Ponta Socket dashboard — HeroUI v3 (React Aria + Tailwind v4).
- * Dark-first realtime operations console: deep zinc canvas, emerald accent
- * with a cyan hint for live data, thin borders, soft shadows.
+ * Dark-first realtime operations console: deep zinc canvas, Laravel red accent
+ * (#FF2D20) with green reserved for live/success states, thin borders, soft shadows.
  * Theme switching is CSS-driven: ThemeShell toggles .dark/.light +
  * data-theme on <html>; the variables below retune HeroUI's defaults.
  */
@@ -22,28 +22,36 @@
 }
 
 :root {
-    --accent: oklch(0.6 0.15 163);
-    --accent-foreground: oklch(0.99 0.01 163);
-    --success: oklch(0.7 0.17 160);
+    /* Laravel red is the brand accent; hover deepens it so white
+       primary-button text stays readable. Success/live stay green and
+       danger is a deeper crimson, so state never reads as branding. */
+    --accent: #ff2d20;
+    --accent-foreground: #ffffff;
+    --accent-hover: #e62617;
+    --accent-glow: #ff7a45;
+    --focus: #ff2d20;
+    --link: #ff2d20;
     --radius: 0.75rem;
     --field-border-width: 1px;
-    --live: oklch(0.78 0.16 175);
 }
 
 .light,
 [data-theme='light'] {
-    --background: oklch(0.972 0.004 190);
-    --shell: oklch(0.955 0.004 210);
+    --background: oklch(0.972 0.003 30);
+    --shell: oklch(0.955 0.003 30);
     --panel: oklch(1 0 0);
     --surface: oklch(1 0 0);
-    --surface-secondary: oklch(0.962 0.004 200);
-    --surface-tertiary: oklch(0.94 0.005 200);
+    --surface-secondary: oklch(0.962 0.003 30);
+    --surface-tertiary: oklch(0.94 0.004 30);
     --overlay: oklch(1 0 0);
-    --border: oklch(0.9 0.006 210);
-    --separator: oklch(0.925 0.005 210);
+    --border: oklch(0.9 0.005 30);
+    --separator: oklch(0.925 0.004 30);
     --field-background: oklch(1 0 0);
-    --field-border: oklch(0.88 0.008 210);
-    --muted: oklch(0.5 0.014 250);
+    --field-border: oklch(0.88 0.006 30);
+    --muted: oklch(0.5 0.012 30);
+    --success: oklch(0.62 0.16 150);
+    --danger: oklch(0.52 0.19 18);
+    --live: oklch(0.64 0.17 150);
     --surface-shadow:
         0 0 0 1px rgba(16, 24, 40, 0.05), 0 1px 2px rgba(16, 24, 40, 0.05), 0 8px 24px -16px rgba(16, 24, 40, 0.18);
     --field-shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
@@ -51,19 +59,22 @@
 
 .dark,
 [data-theme='dark'] {
-    --background: oklch(0.135 0.006 260);
-    --shell: oklch(0.155 0.005 260);
-    --panel: oklch(0.2 0.006 260);
-    --surface: oklch(0.23 0.007 260);
-    --surface-secondary: oklch(0.26 0.008 260);
-    --surface-tertiary: oklch(0.29 0.009 260);
-    --overlay: oklch(0.235 0.008 260);
-    --border: oklch(0.275 0.009 260);
-    --separator: oklch(0.24 0.008 260);
-    --default: oklch(0.3 0.01 260);
-    --field-background: oklch(0.16 0.007 260);
-    --field-border: oklch(0.3 0.01 260);
-    --muted: oklch(0.71 0.014 260);
+    --background: oklch(0.135 0.005 25);
+    --shell: oklch(0.155 0.004 25);
+    --panel: oklch(0.2 0.005 25);
+    --surface: oklch(0.23 0.006 25);
+    --surface-secondary: oklch(0.26 0.006 25);
+    --surface-tertiary: oklch(0.29 0.007 25);
+    --overlay: oklch(0.235 0.006 25);
+    --border: oklch(0.275 0.007 25);
+    --separator: oklch(0.24 0.006 25);
+    --default: oklch(0.3 0.008 25);
+    --field-background: oklch(0.16 0.005 25);
+    --field-border: oklch(0.3 0.008 25);
+    --muted: oklch(0.71 0.012 25);
+    --success: oklch(0.74 0.16 150);
+    --danger: oklch(0.6 0.19 18);
+    --live: oklch(0.78 0.17 150);
     --surface-shadow:
         0 0 0 1px rgba(255, 255, 255, 0.05), 0 1px 2px rgba(0, 0, 0, 0.45), 0 16px 32px -24px rgba(0, 0, 0, 0.8);
     --field-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
@@ -83,18 +94,18 @@ body {
 }
 
 ::selection {
-    background: color-mix(in oklab, var(--accent) 35%, transparent);
+    background: color-mix(in oklab, var(--accent) 30%, transparent);
 }
 
-/* Ambient canvas: a whisper of emerald/cyan glow at the top, both themes. */
+/* Ambient canvas: a whisper of Laravel-red glow at the top, both themes. */
 .app-canvas {
     background:
-        radial-gradient(720px 320px at 85% -120px, color-mix(in oklab, var(--live) 9%, transparent), transparent 70%),
         radial-gradient(
-            640px 300px at 10% -140px,
-            color-mix(in oklab, var(--accent) 10%, transparent),
+            720px 320px at 85% -120px,
+            color-mix(in oklab, var(--accent-glow) 8%, transparent),
             transparent 70%
         ),
+        radial-gradient(640px 300px at 10% -140px, color-mix(in oklab, var(--accent) 8%, transparent), transparent 70%),
         var(--background);
 }
 
@@ -175,6 +186,50 @@ body {
 }
 .dark .json-view .tok-bool {
     color: oklch(0.8 0.14 320);
+}
+
+/* Drive-style flat tables: no card surface or outer border — rows sit
+   directly on the content panel, separated only by hairlines. */
+.flat-table {
+    background: transparent !important;
+    padding: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+}
+.flat-table .table__header {
+    background: transparent;
+    border-bottom: 1px solid var(--separator);
+}
+.flat-table .table__column {
+    background: transparent !important;
+    border-radius: 0 !important;
+    padding: 0.625rem 1rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--muted);
+}
+.flat-table .table__column::after {
+    content: none;
+}
+.flat-table .table__cell {
+    background: transparent !important;
+    border-bottom: 1px solid color-mix(in oklab, var(--separator) 75%, transparent);
+    border-radius: 0 !important;
+    padding: 0.875rem 1rem;
+}
+.flat-table .table__column:first-child,
+.flat-table .table__cell:first-child {
+    padding-inline-start: 0.25rem;
+}
+.flat-table .table__column:last-child,
+.flat-table .table__cell:last-child {
+    padding-inline-end: 0.25rem;
+}
+@media (hover: hover) {
+    .flat-table .table__row:hover .table__cell,
+    .flat-table .table__row[data-hovered='true'] .table__cell {
+        background: color-mix(in oklab, var(--foreground) 4%, transparent) !important;
+    }
 }
 
 /* Drive-style content panel: subtle scrollbar inside the rounded surface */

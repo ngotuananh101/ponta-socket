@@ -40,16 +40,16 @@ function Sparkline({ points }: { points: number[] }) {
 
     return (
         <svg aria-hidden className="h-7 w-24 shrink-0" viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none">
-            <polygon points={area} fill="color-mix(in oklab, var(--live) 14%, transparent)" />
+            <polygon points={area} fill="color-mix(in oklab, var(--accent) 14%, transparent)" />
             <polyline
                 points={line}
                 fill="none"
-                stroke="var(--live)"
+                stroke="var(--accent)"
                 strokeWidth="1.8"
                 strokeLinejoin="round"
                 strokeLinecap="round"
             />
-            <circle cx={lastX} cy={lastY} r="2.4" fill="var(--live)" />
+            <circle cx={lastX} cy={lastY} r="2.4" fill="var(--accent)" />
         </svg>
     );
 }
@@ -176,13 +176,14 @@ export default function Dashboard({ overview, apps }: Props) {
                 title="Apps"
                 description="Traffic per socket app"
                 flush
+                flat
                 actions={
                     <Chip size="sm" variant="soft">
                         <Chip.Label className="tabular-nums">{apps.length} total</Chip.Label>
                     </Chip>
                 }
             >
-                <Table>
+                <Table className="flat-table">
                     <Table.ScrollContainer>
                         <Table.Content aria-label="Apps overview" className="min-w-[720px]">
                             <Table.Header>

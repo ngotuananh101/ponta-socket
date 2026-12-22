@@ -138,6 +138,7 @@ export default function AppsIndex({ apps }: Props) {
                 title="Socket apps"
                 description="Credentials, limits and webhooks per app — changes apply without a restart"
                 flush
+                flat
                 actions={
                     <Button size="sm" onPress={startCreate}>
                         <Plus className="size-4" />
@@ -145,7 +146,7 @@ export default function AppsIndex({ apps }: Props) {
                     </Button>
                 }
             >
-                <Table>
+                <Table className="flat-table">
                     <Table.ScrollContainer>
                         <Table.Content aria-label="Socket apps" className="min-w-[980px]">
                             <Table.Header>

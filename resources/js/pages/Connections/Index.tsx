@@ -29,6 +29,7 @@ export default function ConnectionsIndex({ connections }: { connections: Connect
                 title="Connections"
                 description="Every socket currently attached to this server"
                 flush
+                flat
                 actions={
                     <div className="flex items-center gap-3">
                         <span className="hidden items-center gap-2 text-xs text-muted sm:inline-flex">
@@ -49,7 +50,7 @@ export default function ConnectionsIndex({ connections }: { connections: Connect
                     </div>
                 }
             >
-                <Table>
+                <Table className="flat-table">
                     <Table.ScrollContainer>
                         <Table.Content aria-label="Live connections" className="min-w-[960px]">
                             <Table.Header>

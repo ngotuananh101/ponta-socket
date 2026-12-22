@@ -26,16 +26,28 @@ interface SharedProps {
     [key: string]: unknown;
 }
 
-function Brand() {
+function Brand({ compactOnMobile = false }: { compactOnMobile?: boolean }) {
     return (
         <div className="flex min-w-0 items-center gap-2.5">
             <LogoMark />
-            <span className="truncate text-[17px] font-medium tracking-tight">Ponta Socket</span>
+            <span
+                className={`truncate text-[17px] font-medium tracking-tight ${compactOnMobile ? 'hidden sm:inline' : ''}`}
+            >
+                Ponta Socket
+            </span>
         </div>
     );
 }
 
-function SidebarContent({ url, onNavigate, showBrand = false }: { url: string; onNavigate?: () => void; showBrand?: boolean }) {
+function SidebarContent({
+    url,
+    onNavigate,
+    showBrand = false,
+}: {
+    url: string;
+    onNavigate?: () => void;
+    showBrand?: boolean;
+}) {
     const selected = nav.find((item) => (item.href === '/' ? url === '/' : url.startsWith(item.href)))?.href ?? '/';
 
     return (
@@ -137,9 +149,9 @@ function QuickJump() {
     }
 
     return (
-        <div ref={rootRef} className="relative hidden min-w-0 flex-1 sm:block">
+        <div ref={rootRef} className="relative min-w-0 flex-1">
             <div
-                className={`mx-auto flex h-12 w-full max-w-2xl items-center gap-3 rounded-full px-5 transition-colors ${
+                className={`mr-auto flex h-11 w-full max-w-2xl items-center gap-2.5 rounded-full px-4 sm:h-12 sm:gap-3 sm:px-5 transition-colors ${
                     open ? 'bg-panel shadow-surface' : 'bg-fill/70 hover:bg-fill'
                 }`}
             >
@@ -175,7 +187,7 @@ function QuickJump() {
             </div>
 
             {open && (
-                <div className="absolute inset-x-0 top-full z-30 mx-auto mt-2 w-full max-w-2xl overflow-hidden rounded-3xl bg-panel p-2 shadow-overlay">
+                <div className="absolute top-full left-0 z-30 mt-2 w-full max-w-2xl overflow-hidden rounded-3xl bg-panel p-2 shadow-overlay">
                     {results.length === 0 ? (
                         <p className="px-4 py-3 text-sm text-muted">No page matches “{query}”.</p>
                     ) : (
@@ -217,7 +229,7 @@ function Shell({ title, children }: { title: string; children: ReactNode }) {
         <div className="flex h-dvh flex-col bg-shell text-foreground">
             {/* Header — same shell surface as the sidebar, no dividing border */}
             <header className="flex h-16 shrink-0 items-center gap-3 px-3 sm:px-4">
-                <div className="flex shrink-0 items-center gap-1 lg:w-56 lg:pl-2">
+                <div className="flex shrink-0 items-center gap-1 lg:w-[260px] lg:pl-2">
                     <Button
                         isIconOnly
                         aria-label="Open navigation"
@@ -228,7 +240,7 @@ function Shell({ title, children }: { title: string; children: ReactNode }) {
                     >
                         <Menu className="size-5" />
                     </Button>
-                    <Brand />
+                    <Brand compactOnMobile />
                 </div>
 
                 <QuickJump />
@@ -280,7 +292,7 @@ function Shell({ title, children }: { title: string; children: ReactNode }) {
 
             <div className="flex min-h-0 flex-1">
                 {/* Desktop sidebar — flows into the shell background */}
-                <aside className="hidden w-60 shrink-0 lg:block">
+                <aside className="hidden w-[276px] shrink-0 lg:block">
                     <SidebarContent url={page.url} />
                 </aside>
 
@@ -309,7 +321,7 @@ function Shell({ title, children }: { title: string; children: ReactNode }) {
                     className={`absolute inset-0 bg-black/50 backdrop-blur-[2px] transition-opacity duration-200 ${mobileOpen ? 'opacity-100' : 'opacity-0'}`}
                 />
                 <aside
-                    className={`absolute inset-y-0 left-0 w-64 rounded-r-[28px] bg-shell shadow-overlay transition-transform duration-250 ease-out ${
+                    className={`absolute inset-y-0 left-0 w-72 rounded-r-[28px] bg-shell shadow-overlay transition-transform duration-250 ease-out ${
                         mobileOpen ? 'translate-x-0' : '-translate-x-full'
                     }`}
                 >

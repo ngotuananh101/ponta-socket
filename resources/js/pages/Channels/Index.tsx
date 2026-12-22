@@ -31,6 +31,7 @@ export default function ChannelsIndex({ channels }: { channels: ChannelInfo[] })
                 title="Occupied channels"
                 description="Channels with at least one subscriber right now"
                 flush
+                flat
                 actions={
                     <div className="flex items-center gap-3">
                         {presence > 0 && (
@@ -57,7 +58,7 @@ export default function ChannelsIndex({ channels }: { channels: ChannelInfo[] })
                     </div>
                 }
             >
-                <Table>
+                <Table className="flat-table">
                     <Table.ScrollContainer>
                         <Table.Content aria-label="Occupied channels" className="min-w-[820px]">
                             <Table.Header>

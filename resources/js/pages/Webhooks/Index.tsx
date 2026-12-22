@@ -83,18 +83,24 @@ export default function WebhooksIndex({ deliveries, apps }: Props) {
             )}
 
             <div className="mb-5">
-                <PanelCard title="Configured endpoints" description="Apps that receive signed webhook deliveries">
+                <PanelCard flat title="Configured endpoints" description="Apps that receive signed webhook deliveries">
                     {configured.length === 0 ? (
                         <p className="text-sm text-muted">No app has a webhook URL yet. Set one under Apps → Edit.</p>
                     ) : (
                         <ul className="divide-y divide-separator">
                             {configured.map((a) => (
-                                <li key={a.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0">
+                                <li
+                                    key={a.id}
+                                    className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0"
+                                >
                                     <span className="inline-flex min-w-32 items-center gap-2 font-medium">
                                         <Webhook className="size-4 shrink-0 text-accent" />
                                         {a.name}
                                     </span>
-                                    <code className="min-w-0 flex-1 truncate font-mono text-xs text-muted" title={a.webhook_url}>
+                                    <code
+                                        className="min-w-0 flex-1 truncate font-mono text-xs text-muted"
+                                        title={a.webhook_url}
+                                    >
                                         {a.webhook_url}
                                     </code>
                                     {a.webhook_events.length > 0 ? (
@@ -113,6 +119,7 @@ export default function WebhooksIndex({ deliveries, apps }: Props) {
                 title="Recent deliveries"
                 description={failed > 0 ? `${failed} failed delivery(ies) can be retried` : 'Latest webhook attempts'}
                 flush
+                flat
                 actions={
                     <div className="flex items-center gap-3">
                         <span className="hidden items-center gap-2 text-xs text-muted sm:inline-flex">
@@ -121,7 +128,11 @@ export default function WebhooksIndex({ deliveries, apps }: Props) {
                         <Button isPending={refreshing} size="sm" variant="secondary" onPress={refresh}>
                             {({ isPending }) => (
                                 <>
-                                    {isPending ? <Spinner color="current" size="sm" /> : <RefreshCw className="size-4" />}
+                                    {isPending ? (
+                                        <Spinner color="current" size="sm" />
+                                    ) : (
+                                        <RefreshCw className="size-4" />
+                                    )}
                                     Refresh
                                 </>
                             )}
@@ -129,7 +140,7 @@ export default function WebhooksIndex({ deliveries, apps }: Props) {
                     </div>
                 }
             >
-                <Table>
+                <Table className="flat-table">
                     <Table.ScrollContainer>
                         <Table.Content aria-label="Webhook deliveries" className="min-w-[1020px]">
                             <Table.Header>
@@ -152,7 +163,10 @@ export default function WebhooksIndex({ deliveries, apps }: Props) {
                                         </Table.Cell>
                                         <Table.Cell>
                                             <div className="font-medium">{d.app_name || d.app_id}</div>
-                                            <code className="block max-w-60 truncate font-mono text-xs text-muted" title={d.url}>
+                                            <code
+                                                className="block max-w-60 truncate font-mono text-xs text-muted"
+                                                title={d.url}
+                                            >
                                                 {d.url}
                                             </code>
                                         </Table.Cell>
@@ -162,11 +176,16 @@ export default function WebhooksIndex({ deliveries, apps }: Props) {
                                         <Table.Cell>
                                             <StatusChip status={d.status} />
                                         </Table.Cell>
-                                        <Table.Cell className="text-right tabular-nums">{d.http_status || '—'}</Table.Cell>
+                                        <Table.Cell className="text-right tabular-nums">
+                                            {d.http_status || '—'}
+                                        </Table.Cell>
                                         <Table.Cell className="text-right tabular-nums">{d.attempts}</Table.Cell>
                                         <Table.Cell>
                                             {d.error ? (
-                                                <span className="block max-w-64 truncate text-sm text-danger" title={d.error}>
+                                                <span
+                                                    className="block max-w-64 truncate text-sm text-danger"
+                                                    title={d.error}
+                                                >
                                                     {d.error}
                                                 </span>
                                             ) : (
@@ -198,7 +217,7 @@ export default function WebhooksIndex({ deliveries, apps }: Props) {
                     </Table.ScrollContainer>
                 </Table>
                 {totalPages > 1 && (
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-separator px-5 py-3">
+                    <div className="flex flex-wrap items-center justify-between gap-3 py-3">
                         <span className="text-xs text-muted tabular-nums">
                             Showing {(currentPage - 1) * PAGE_SIZE + 1}–
                             {Math.min(currentPage * PAGE_SIZE, deliveries.length)} of {deliveries.length}
@@ -267,7 +286,9 @@ export default function WebhooksIndex({ deliveries, apps }: Props) {
                                         <dt className="text-muted">Attempts</dt>
                                         <dd className="tabular-nums">{selected.attempts}</dd>
                                         <dt className="text-muted">Created</dt>
-                                        <dd className="tabular-nums">{new Date(selected.created_at).toLocaleString()}</dd>
+                                        <dd className="tabular-nums">
+                                            {new Date(selected.created_at).toLocaleString()}
+                                        </dd>
                                         {selected.error && (
                                             <>
                                                 <dt className="text-muted">Error</dt>

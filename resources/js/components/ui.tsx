@@ -17,10 +17,18 @@ export function LogoMark({ size = 34 }: { size?: number }) {
             style={{
                 width: size,
                 height: size,
-                background: 'linear-gradient(135deg, oklch(0.68 0.17 160), oklch(0.62 0.14 195))',
+                background: 'linear-gradient(135deg, #ff5a3c, #ff2d20 55%, #d92315)',
             }}
         >
-            <svg width={size * 0.62} height={size * 0.62} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+            <svg
+                width={size * 0.62}
+                height={size * 0.62}
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+            >
                 <circle cx="12" cy="12" r="2.4" fill="currentColor" stroke="none" />
                 <path d="M8.6 8.6a4.8 4.8 0 0 0 0 6.8" />
                 <path d="M15.4 8.6a4.8 4.8 0 0 1 0 6.8" />
@@ -80,14 +88,31 @@ export function PanelCard({
     description,
     actions,
     flush = false,
+    flat = false,
     children,
 }: {
     title: string;
     description?: string;
     actions?: ReactNode;
     flush?: boolean;
+    /** Drive-style flat section: no card surface, content sits on the panel. */
+    flat?: boolean;
     children: ReactNode;
 }) {
+    if (flat) {
+        return (
+            <section>
+                <div className="flex flex-row flex-wrap items-center gap-3 pb-2">
+                    <div className="min-w-0 flex-1">
+                        <h2 className="text-[15px] font-semibold tracking-tight">{title}</h2>
+                        {description && <p className="mt-0.5 text-[13px] text-muted">{description}</p>}
+                    </div>
+                    {actions}
+                </div>
+                {children}
+            </section>
+        );
+    }
     return (
         <Card className="overflow-hidden border border-separator/70 p-0">
             <Card.Header className="flex flex-row flex-wrap items-center gap-3 px-5 pt-4 pb-3">
@@ -180,8 +205,8 @@ export function ChannelTypeChip({ type }: { type: string }) {
         : type.includes('private')
           ? 'warning'
           : type.includes('cache')
-            ? 'danger'
-            : 'success';
+            ? 'success'
+            : 'default';
     return (
         <Chip color={color} size="sm" variant="soft">
             <Chip.Label className="font-mono text-[11px]">{type}</Chip.Label>
@@ -196,7 +221,7 @@ export function ChannelChip({ name }: { name: string }) {
         : name.startsWith('private-')
           ? 'warning'
           : name.startsWith('cache-')
-            ? 'danger'
+            ? 'success'
             : 'default';
     return (
         <Chip color={color} size="sm" variant="soft">
@@ -205,8 +230,7 @@ export function ChannelChip({ name }: { name: string }) {
     );
 }
 
-const JSON_TOKEN =
-    /("(?:\\.|[^"\\])*")(\s*:)?|\b(true|false)\b|\bnull\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g;
+const JSON_TOKEN = /("(?:\\.|[^"\\])*")(\s*:)?|\b(true|false)\b|\bnull\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g;
 
 /** Pretty-printed JSON with light hand-rolled syntax coloring. */
 export function JsonView({ value, className = '' }: { value: string; className?: string }) {
