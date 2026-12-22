@@ -144,7 +144,7 @@ func (c *client) subscribe(t *testing.T, channel string) frame {
 func TestPublicSubscribeAndRESTTrigger(t *testing.T) {
 	_, srv := newTestServer(t)
 	c := dial(t, srv)
-	if f := c.subscribe(t, "public-news"); f.Event != "pusher:subscription_succeeded" {
+	if f := c.subscribe(t, "public-news"); f.Event != "pusher_internal:subscription_succeeded" {
 		t.Fatalf("subscribe: %s", f.Event)
 	}
 	status := restTrigger(t, srv, "public-news", "headline", `{"title":"hi"}`, "")
@@ -178,7 +178,7 @@ func TestPrivateChannelAuth(t *testing.T) {
 	}
 
 	// Good auth succeeds.
-	if f := c.subscribe(t, "private-orders"); f.Event != "pusher:subscription_succeeded" {
+	if f := c.subscribe(t, "private-orders"); f.Event != "pusher_internal:subscription_succeeded" {
 		t.Fatalf("valid subscribe: %s", f.Event)
 	}
 }
@@ -187,7 +187,7 @@ func TestPresenceMembersAndClientEvent(t *testing.T) {
 	_, srv := newTestServer(t)
 	one := dial(t, srv)
 	f := one.subscribe(t, "presence-room")
-	if f.Event != "pusher:subscription_succeeded" {
+	if f.Event != "pusher_internal:subscription_succeeded" {
 		t.Fatalf("presence subscribe: %s", f.Event)
 	}
 	var succeeded struct {
@@ -209,10 +209,10 @@ func TestPresenceMembersAndClientEvent(t *testing.T) {
 		"channel": "presence-room", "channel_data": channelData,
 		"auth": sign(testApp.Secret, two.socketID+":presence-room:"+channelData),
 	})
-	if f := two.read(t); f.Event != "pusher:subscription_succeeded" {
+	if f := two.read(t); f.Event != "pusher_internal:subscription_succeeded" {
 		t.Fatalf("second presence subscribe: %s", f.Event)
 	}
-	if f := one.read(t); f.Event != "pusher:member_added" {
+	if f := one.read(t); f.Event != "pusher_internal:member_added" {
 		t.Fatalf("expected member_added, got %s", f.Event)
 	}
 
@@ -225,7 +225,7 @@ func TestPresenceMembersAndClientEvent(t *testing.T) {
 
 	// Member removed on disconnect.
 	two.ws.Close()
-	if f := one.read(t); f.Event != "pusher:member_removed" {
+	if f := one.read(t); f.Event != "pusher_internal:member_removed" {
 		t.Fatalf("expected member_removed, got %s", f.Event)
 	}
 }

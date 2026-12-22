@@ -155,7 +155,7 @@ func TestCacheMissThenCachedEvent(t *testing.T) {
 		t.Fatalf("trigger status %d", status)
 	}
 	c := dial(t, srv)
-	if f := c.subscribe(t, "cache-early"); f.Event != "pusher:subscription_succeeded" {
+	if f := c.subscribe(t, "cache-early"); f.Event != "pusher_internal:subscription_succeeded" {
 		t.Fatalf("subscribe: %s", f.Event)
 	}
 	f := c.read(t)
@@ -165,7 +165,7 @@ func TestCacheMissThenCachedEvent(t *testing.T) {
 
 	// Empty cache channel: subscription_succeeded, then cache_miss.
 	c2 := dial(t, srv)
-	if f := c2.subscribe(t, "cache-empty"); f.Event != "pusher:subscription_succeeded" {
+	if f := c2.subscribe(t, "cache-empty"); f.Event != "pusher_internal:subscription_succeeded" {
 		t.Fatalf("subscribe empty: %s", f.Event)
 	}
 	if f := c2.read(t); f.Event != "pusher:cache_miss" || f.Channel != "cache-empty" {
@@ -194,7 +194,7 @@ func TestPrivateAndPresenceCacheChannels(t *testing.T) {
 	}
 	c.read(t) // subscription_error
 
-	if f := c.subscribe(t, "private-cache-orders"); f.Event != "pusher:subscription_succeeded" {
+	if f := c.subscribe(t, "private-cache-orders"); f.Event != "pusher_internal:subscription_succeeded" {
 		t.Fatalf("private-cache subscribe: %s", f.Event)
 	}
 	if f := c.read(t); f.Event != "pusher:cache_miss" {
@@ -210,7 +210,7 @@ func TestPrivateAndPresenceCacheChannels(t *testing.T) {
 	// Presence-cache: presence payload, then cache_miss, then replay.
 	p := dial(t, srv)
 	f := p.subscribe(t, "presence-cache-room")
-	if f.Event != "pusher:subscription_succeeded" || !strings.Contains(f.dataString(t), `"presence"`) {
+	if f.Event != "pusher_internal:subscription_succeeded" || !strings.Contains(f.dataString(t), `"presence"`) {
 		t.Fatalf("presence-cache subscribe: %s %s", f.Event, f.Data)
 	}
 	if f := p.read(t); f.Event != "pusher:cache_miss" {

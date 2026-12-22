@@ -426,7 +426,7 @@ func (c *connection) handleSubscribe(app App, raw json.RawMessage) {
 		s.emitWebhook(app, WebhookEvent{Name: WebhookChannelOccupied, Channel: channel})
 	}
 	if isPresenceChannel(channel) && !userAlreadyPresent {
-		s.Publish(c.appID, channel, "pusher:member_added",
+		s.Publish(c.appID, channel, "pusher_internal:member_added",
 			dataString(memberPayload(sub)), c.socketID, "system")
 		s.emitWebhook(app, WebhookEvent{
 			Name: WebhookMemberAdded, Channel: channel, UserID: sub.userID,
@@ -447,7 +447,7 @@ func memberPayload(sub *subscription) map[string]any {
 
 func (c *connection) sendSubscriptionSucceeded(sub *subscription) {
 	if !isPresenceChannel(sub.channel) {
-		c.sendEvent("pusher:subscription_succeeded", sub.channel, dataString(map[string]any{}))
+		c.sendEvent("pusher_internal:subscription_succeeded", sub.channel, dataString(map[string]any{}))
 		return
 	}
 	// Build presence hash from all current members.
@@ -471,7 +471,7 @@ func (c *connection) sendSubscriptionSucceeded(sub *subscription) {
 	for id := range members {
 		ids = append(ids, id)
 	}
-	c.sendEvent("pusher:subscription_succeeded", sub.channel, dataString(map[string]any{
+	c.sendEvent("pusher_internal:subscription_succeeded", sub.channel, dataString(map[string]any{
 		"presence": map[string]any{
 			"count": len(ids),
 			"ids":   ids,
@@ -532,7 +532,7 @@ func (s *Hub) unsubscribe(c *connection, sub *subscription, app App) {
 	}
 
 	if isPresenceChannel(sub.channel) && !userStillPresent {
-		s.Publish(c.appID, sub.channel, "pusher:member_removed",
+		s.Publish(c.appID, sub.channel, "pusher_internal:member_removed",
 			dataString(map[string]any{"user_id": sub.userID}), c.socketID, "system")
 		s.emitWebhook(app, WebhookEvent{
 			Name: WebhookMemberRemoved, Channel: sub.channel, UserID: sub.userID,
