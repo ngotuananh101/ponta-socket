@@ -27,6 +27,10 @@ func New(env *config.Env, app *laravel.App) Services {
 	return Services{
 		Hub: sockets.New(sockets.Config{
 			WebhookRecorder: webhookRecorder{ctx: app.Context(context.Background())},
+			// Empty REDIS_URL = single-node; set it (with a shared
+			// Postgres DATABASE_URL) to scale across instances.
+			RedisURL: env.String("REDIS_URL"),
+			NodeID:   env.String("PONTA_NODE_ID"),
 		}, appLookup{}),
 		AdminEmail:    env.String("ADMIN_EMAIL"),
 		AdminPassword: env.String("ADMIN_PASSWORD"),

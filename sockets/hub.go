@@ -57,6 +57,12 @@ type Config struct {
 	WebhookHTTPClient  *http.Client  // optional; overrides WebhookTimeout
 	WebhookRecorder    WebhookRecorder
 	Now                func() time.Time // clock override for tests
+
+	// RedisURL enables multi-node scaling when non-empty
+	// (redis://host:6379/0). Empty keeps single-node behaviour.
+	RedisURL string
+	// NodeID identifies this instance in Redis; generated when empty.
+	NodeID string
 }
 
 // EventRecord is one entry in the in-memory debug event ring buffer.
@@ -92,6 +98,8 @@ type Hub struct {
 
 	webhookWG    sync.WaitGroup
 	webhookQueue chan webhookJob
+
+	cluster *cluster // nil in single-node mode
 }
 
 type webhookJob struct {
@@ -131,6 +139,9 @@ func New(cfg Config, lookup Lookup) *Hub {
 			h.webhookWG.Done()
 		}
 	}()
+	if cfg.RedisURL != "" {
+		h.startCluster()
+	}
 	return h
 }
 
@@ -188,12 +199,24 @@ func (h *Hub) countersSnapshot() map[string]bool {
 }
 
 func (h *Hub) ConnectionCount() int {
+	if entries, ok := h.registryEntries(); ok {
+		return len(entries)
+	}
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	return len(h.conns)
 }
 
 func (h *Hub) AppConnectionCount(appID string) int {
+	if entries, ok := h.registryEntries(); ok {
+		n := 0
+		for _, e := range entries {
+			if e.Info.AppID == appID {
+				n++
+			}
+		}
+		return n
+	}
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	n := 0
@@ -207,20 +230,28 @@ func (h *Hub) AppConnectionCount(appID string) int {
 
 func (h *Hub) Counters(appID string) (in, out int64) {
 	h.mu.RLock()
-	defer h.mu.RUnlock()
 	if c, ok := h.counters[appID]; ok {
-		return c.messagesIn, c.messagesOut
+		in, out = c.messagesIn, c.messagesOut
 	}
-	return 0, 0
+	h.mu.RUnlock()
+	if remote, ok := h.remoteCounters()[appID]; ok {
+		in += remote.In
+		out += remote.Out
+	}
+	return in, out
 }
 
 // Totals returns summed message counters across apps.
 func (h *Hub) Totals() (in, out int64) {
 	h.mu.RLock()
-	defer h.mu.RUnlock()
 	for _, c := range h.counters {
 		in += c.messagesIn
 		out += c.messagesOut
+	}
+	h.mu.RUnlock()
+	for _, remote := range h.remoteCounters() {
+		in += remote.In
+		out += remote.Out
 	}
 	return in, out
 }
@@ -234,11 +265,15 @@ func (h *Hub) countIn(appID string) {
 // WebhookCounters returns final webhook delivery counts for an app.
 func (h *Hub) WebhookCounters(appID string) (success, failed int64) {
 	h.mu.RLock()
-	defer h.mu.RUnlock()
 	if c, ok := h.counters[appID]; ok {
-		return c.webhookSuccess, c.webhookFailed
+		success, failed = c.webhookSuccess, c.webhookFailed
 	}
-	return 0, 0
+	h.mu.RUnlock()
+	if remote, ok := h.remoteCounters()[appID]; ok {
+		success += remote.WhOK
+		failed += remote.WhFail
+	}
+	return success, failed
 }
 
 // RecordWebhookResult counts a delivery finished outside the hub
@@ -337,6 +372,9 @@ func channelType(name string) string {
 
 // Channels lists occupied channels, optionally for one app / name prefix.
 func (h *Hub) Channels(appID, prefix string) []ChannelInfo {
+	if channels, ok := h.globalChannels(appID, prefix); ok {
+		return channels
+	}
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	out := []ChannelInfo{}
@@ -382,6 +420,21 @@ func (h *Hub) Publish(appID, channel, event string, data json.RawMessage, exclud
 	if source == "rest" && isCacheChannel(channel) {
 		h.storeCache(appID, channel, event, data)
 	}
+	delivered := h.publishLocal(appID, channel, event, data, excludeSocket, source)
+	h.publishBus(busMessage{
+		Kind: "event", AppID: appID, Channel: channel, Event: event,
+		Data: data, Exclude: excludeSocket, Source: source,
+		Ts: time.Now().UnixMilli(),
+	})
+	return delivered
+}
+
+// publishLocal delivers to this node's subscribers only.
+func (h *Hub) publishLocal(appID, channel, event string, data json.RawMessage, excludeSocket, source string) int {
+	return h.publishLocalAt(appID, channel, event, data, excludeSocket, source, 0)
+}
+
+func (h *Hub) publishLocalAt(appID, channel, event string, data json.RawMessage, excludeSocket, source string, eventTs int64) int {
 	msg, err := marshalMessage(event, channel, data)
 	if err != nil {
 		return 0
@@ -390,9 +443,15 @@ func (h *Hub) Publish(appID, channel, event string, data json.RawMessage, exclud
 	var targets []*connection
 	if chans, ok := h.channels[appID]; ok {
 		for sid, c := range chans[channel] {
-			if sid != excludeSocket {
-				targets = append(targets, c)
+			if sid == excludeSocket {
+				continue
 			}
+			if eventTs > 0 && (event == "pusher_internal:member_added" || event == "pusher_internal:member_removed") {
+				if sub := c.subscription(channel); sub != nil && sub.createdAt.UnixMilli() > eventTs {
+					continue
+				}
+			}
+			targets = append(targets, c)
 		}
 	}
 	h.mu.RUnlock()
@@ -408,8 +467,24 @@ func (h *Hub) Publish(appID, channel, event string, data json.RawMessage, exclud
 	return delivered
 }
 
-// TerminateUser closes every connection signed in as userID for an app.
+// TerminateUser closes every connection signed in as userID for an
+// app, on every node when Redis scaling is on.
 func (h *Hub) TerminateUser(appID, userID string) int {
+	if entries, ok := h.registryEntries(); ok {
+		n := 0
+		for _, e := range entries {
+			if e.Info.AppID == appID && e.Info.UserID == userID {
+				n++
+			}
+		}
+		h.terminateUserLocal(appID, userID)
+		h.publishBus(busMessage{Kind: "terminate_user", AppID: appID, UserID: userID})
+		return n
+	}
+	return h.terminateUserLocal(appID, userID)
+}
+
+func (h *Hub) terminateUserLocal(appID, userID string) int {
 	h.mu.RLock()
 	var targets []*connection
 	for _, c := range h.conns {
@@ -424,8 +499,24 @@ func (h *Hub) TerminateUser(appID, userID string) int {
 	return len(targets)
 }
 
-// DisconnectSocket closes one connection by socket id.
+// DisconnectSocket closes one connection by socket id, wherever it
+// is connected when Redis scaling is on.
 func (h *Hub) DisconnectSocket(socketID string) bool {
+	if h.disconnectSocketLocal(socketID) {
+		return true
+	}
+	if entries, ok := h.registryEntries(); ok {
+		for _, e := range entries {
+			if e.Info.SocketID == socketID {
+				h.publishBus(busMessage{Kind: "disconnect_socket", Socket: socketID})
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func (h *Hub) disconnectSocketLocal(socketID string) bool {
 	h.mu.RLock()
 	c, ok := h.conns[socketID]
 	h.mu.RUnlock()
@@ -440,6 +531,12 @@ func (h *Hub) DisconnectSocket(socketID string) bool {
 // and drops its cached channel events.
 func (h *Hub) DisconnectApp(appID string) int {
 	h.clearAppCache(appID)
+	n := h.disconnectAppLocal(appID)
+	h.publishBus(busMessage{Kind: "disconnect_app", AppID: appID})
+	return n
+}
+
+func (h *Hub) disconnectAppLocal(appID string) int {
 	h.mu.RLock()
 	var targets []*connection
 	for _, c := range h.conns {

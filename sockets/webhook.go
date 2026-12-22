@@ -103,8 +103,11 @@ func (h *Hub) emitWebhook(app App, ev WebhookEvent) {
 	if err != nil {
 		return
 	}
-	h.webhookWG.Add(1)
 	job := webhookJob{app: app, payload: payload, events: []WebhookEvent{ev}}
+	if h.enqueueWebhookStream(job) {
+		return
+	}
+	h.webhookWG.Add(1)
 	select {
 	case h.webhookQueue <- job:
 	default:
@@ -120,7 +123,10 @@ func (h *Hub) emitWebhook(app App, ev WebhookEvent) {
 // WaitWebhooks blocks until in-flight webhook deliveries finish. It
 // exists for tests and graceful shutdown; production code should not
 // need it.
-func (h *Hub) WaitWebhooks() { h.webhookWG.Wait() }
+func (h *Hub) WaitWebhooks() {
+	h.webhookWG.Wait()
+	h.waitWebhookStream()
+}
 
 func (h *Hub) deliverWebhook(app App, payload []byte, events []WebhookEvent) {
 	status, attempts, err := SendWebhook(context.Background(), h.webhookClient(), app,

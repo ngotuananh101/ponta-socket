@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -21,9 +22,10 @@ var upgrader = websocket.Upgrader{
 
 // subscription is one channel membership of a connection.
 type subscription struct {
-	channel  string
-	userID   string          // presence only
-	userInfo json.RawMessage // presence only
+	channel   string
+	userID    string          // presence only
+	userInfo  json.RawMessage // presence only
+	createdAt time.Time
 }
 
 // connection is one WebSocket client.
@@ -147,6 +149,7 @@ func (c *connection) info() ConnectionInfo {
 			userID = sub.userID
 		}
 	}
+	sort.Strings(channels)
 	return ConnectionInfo{
 		SocketID: c.socketID, AppID: c.appID, UserID: userID,
 		IP: c.remoteIP, UserAgent: c.userAgent,
@@ -154,8 +157,18 @@ func (c *connection) info() ConnectionInfo {
 	}
 }
 
-// Connections lists live connections, optionally for one app.
+// Connections lists live connections, optionally for one app. With
+// Redis scaling this is the global registry across nodes.
 func (s *Hub) Connections(appID string) []ConnectionInfo {
+	if entries, ok := s.registryEntries(); ok {
+		out := make([]ConnectionInfo, 0, len(entries))
+		for _, e := range entries {
+			if appID == "" || e.Info.AppID == appID {
+				out = append(out, e.Info)
+			}
+		}
+		return out
+	}
 	s.mu.RLock()
 	conns := make([]*connection, 0, len(s.conns))
 	for _, c := range s.conns {
@@ -226,6 +239,7 @@ func (s *Hub) handleWebSocket(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	s.conns[conn.socketID] = conn
 	s.mu.Unlock()
+	s.registrySync(conn)
 
 	go conn.writePump()
 	conn.sendEvent("pusher:connection_established", "", dataString(map[string]any{
@@ -260,6 +274,7 @@ func (s *Hub) removeConnection(c *connection) {
 	for _, sub := range subs {
 		s.unsubscribe(c, sub, app)
 	}
+	s.registryDelete(c.socketID)
 	c.close()
 }
 
@@ -371,7 +386,7 @@ func (c *connection) handleSubscribe(app App, raw json.RawMessage) {
 		}
 	}
 
-	sub := &subscription{channel: channel}
+	sub := &subscription{channel: channel, createdAt: time.Now()}
 	if isPresenceChannel(channel) {
 		var cd struct {
 			UserID   any             `json:"user_id"`
@@ -420,6 +435,14 @@ func (c *connection) handleSubscribe(app App, raw json.RawMessage) {
 	s.channels[c.appID][channel][c.socketID] = c
 	s.mu.Unlock()
 
+	// With Redis, occupied / first-presence-user are global
+	// transitions decided atomically in Redis; local values above
+	// are the single-node (or degraded) fallback.
+	if occ, first, ok := s.clusterSubscribe(c, sub, app); ok {
+		occupied = occ
+		userAlreadyPresent = !first
+	}
+
 	c.sendSubscriptionSucceeded(sub)
 
 	if occupied {
@@ -450,8 +473,19 @@ func (c *connection) sendSubscriptionSucceeded(sub *subscription) {
 		c.sendEvent("pusher_internal:subscription_succeeded", sub.channel, dataString(map[string]any{}))
 		return
 	}
-	// Build presence hash from all current members.
+	// Build presence hash from all current members (global with Redis).
 	s := c.hub
+	if members, ok := s.presenceMembers(c.appID, sub.channel); ok {
+		ids := make([]string, 0, len(members))
+		for id := range members {
+			ids = append(ids, id)
+		}
+		sort.Strings(ids)
+		c.sendEvent("pusher_internal:subscription_succeeded", sub.channel, dataString(map[string]any{
+			"presence": map[string]any{"count": len(ids), "ids": ids, "hash": members},
+		}))
+		return
+	}
 	s.mu.RLock()
 	members := map[string]json.RawMessage{}
 	if chans, ok := s.channels[c.appID]; ok {
@@ -530,6 +564,10 @@ func (s *Hub) unsubscribe(c *connection, sub *subscription, app App) {
 	if !removed {
 		return
 	}
+	if vac, gone, ok := s.clusterUnsubscribe(c, sub); ok {
+		vacated = vac
+		userStillPresent = !gone
+	}
 
 	if isPresenceChannel(sub.channel) && !userStillPresent {
 		s.Publish(c.appID, sub.channel, "pusher_internal:member_removed",
@@ -569,6 +607,7 @@ func (c *connection) handleSignin(app App, raw json.RawMessage) {
 	c.userID = fmt.Sprintf("%v", ud.ID)
 	c.userData = json.RawMessage(data.UserData)
 	c.mu.Unlock()
+	c.hub.registrySync(c)
 
 	c.sendEvent("pusher:signin_success", "", dataString(map[string]any{
 		"user_data": data.UserData,

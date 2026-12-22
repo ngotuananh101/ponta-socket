@@ -35,6 +35,9 @@ type cachedEvent struct {
 // Client events and dashboard publishes never reach here (Publish only
 // stores source == "rest").
 func (h *Hub) storeCache(appID, channel, event string, data json.RawMessage) {
+	if h.redisStoreCache(appID, channel, event, data) {
+		return
+	}
 	ttl := h.cfg.CacheTTL
 	if ttl <= 0 {
 		ttl = 30 * time.Minute
@@ -54,6 +57,9 @@ func (h *Hub) storeCache(appID, channel, event string, data json.RawMessage) {
 // cachedEventFor returns the unexpired cached event, deleting (and
 // missing on) an expired entry.
 func (h *Hub) cachedEventFor(appID, channel string) (cachedEvent, bool) {
+	if entry, found, ok := h.redisCachedEvent(appID, channel); ok {
+		return entry, found
+	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	entry, ok := h.cache[appID][channel]
@@ -69,6 +75,7 @@ func (h *Hub) cachedEventFor(appID, channel string) (cachedEvent, bool) {
 
 // clearAppCache drops every cached event of an app (disable/delete).
 func (h *Hub) clearAppCache(appID string) {
+	h.redisClearAppCache(appID)
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	delete(h.cache, appID)
