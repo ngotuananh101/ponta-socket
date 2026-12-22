@@ -52,6 +52,47 @@ export interface MetricsCurrent {
     uptime_sec: number;
 }
 
+export type AlertMetric = 'connections' | 'channels' | 'messages_in_rate' | 'messages_out_rate' | 'webhook_failures';
+
+export type AlertOperator = 'gt' | 'gte' | 'lt' | 'lte';
+
+/** One alert rule row (the signing secret itself is never sent). */
+export interface AlertRule {
+    id: number;
+    name: string;
+    metric: AlertMetric;
+    operator: AlertOperator;
+    threshold: number;
+    window_seconds: number;
+    cooldown_seconds: number;
+    webhook_url: string;
+    has_secret: boolean;
+    enabled: boolean;
+    state: 'ok' | 'firing';
+    last_value: number | null;
+    last_fired_at: string | null;
+    last_resolved_at: string | null;
+    created_at: string;
+    updated_at: string;
+}
+
+/** One firing/resolved transition with its webhook delivery outcome. */
+export interface AlertEvent {
+    id: number;
+    alert_rule_id: number | null;
+    rule_name: string;
+    metric: AlertMetric;
+    status: 'firing' | 'resolved';
+    value: number;
+    threshold: number;
+    webhook_url: string;
+    delivery: 'success' | 'failed';
+    http_status: number;
+    attempts: number;
+    error: string;
+    created_at: string;
+}
+
 export interface ConnectionInfo {
     socket_id: string;
     app_id: string;

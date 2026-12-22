@@ -114,8 +114,9 @@ func (s *Services) metricsTickLogged(ctx context.Context) {
 
 // MetricsTick is one sampler pass: take the cluster lock (multi-node),
 // write one sample, prune past retention, then evaluate alert rules
-// against the fresh data. It returns an error only for the sample
-// write itself; prune failures are logged inside so they cannot stop
+// against the fresh data (same lock, so no duplicate alert webhooks
+// across nodes). It returns an error only for the sample write
+// itself; prune/alert failures are logged inside so they cannot stop
 // sampling. Exported for tests.
 func (s *Services) MetricsTick(ctx context.Context, now time.Time) error {
 	ttl := 3 * s.MetricsInterval
@@ -138,6 +139,7 @@ func (s *Services) MetricsTick(ctx context.Context, now time.Time) error {
 	if err := s.pruneMetricSamples(ctx, now); err != nil {
 		log.Printf("metrics: retention prune failed: %v", err)
 	}
+	s.evaluateAlerts(ctx, now)
 	return nil
 }
 
@@ -162,11 +164,16 @@ func (s *Services) snapshot(ctx context.Context, now time.Time) (models.MetricSa
 	}, nil
 }
 
-// pruneMetricSamples deletes samples older than the retention window.
+// pruneMetricSamples deletes samples and alert events older than the
+// retention window.
 func (s *Services) pruneMetricSamples(ctx context.Context, now time.Time) error {
 	cutoff := now.Add(-s.MetricsRetention)
-	_, err := model.Query[models.MetricSample]().
-		WhereLt("sampled_at", cutoff).Delete(ctx)
+	if _, err := model.Query[models.MetricSample]().
+		WhereLt("sampled_at", cutoff).Delete(ctx); err != nil {
+		return err
+	}
+	_, err := model.Query[models.AlertEvent]().
+		WhereLt("created_at", cutoff).Delete(ctx)
 	return err
 }
 

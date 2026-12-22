@@ -7,6 +7,7 @@ import { Tooltip } from '@heroui/react/tooltip';
 import { router, usePage } from '@inertiajs/react';
 import {
     Activity,
+    BellRing,
     Boxes,
     Bug,
     Cable,
@@ -32,6 +33,7 @@ const nav = [
     { href: '/connections', label: 'Connections', icon: Cable, section: 'Monitor', adminOnly: false },
     { href: '/channels', label: 'Channels', icon: Hash, section: 'Monitor', adminOnly: false },
     { href: '/metrics/history', label: 'Metrics', icon: Activity, section: 'Monitor', adminOnly: false },
+    { href: '/alerts', label: 'Alerts', icon: BellRing, section: 'Monitor', adminOnly: false },
     { href: '/webhooks', label: 'Webhooks', icon: Webhook, section: 'Tools', adminOnly: false },
     { href: '/debug', label: 'Debug Console', icon: Bug, section: 'Tools', adminOnly: false },
     // Admin-only: hidden from viewers in the sidebar and quick-jump,

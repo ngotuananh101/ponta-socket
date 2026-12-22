@@ -13,4 +13,5 @@ var All = []db.Migration{
 	{Name: "2026_12_22_000004_create_webhook_deliveries_table", Run: createWebhookDeliveriesTable},
 	{Name: "2026_12_22_000005_add_role_to_users", Run: addRoleToUsers},
 	{Name: "2026_12_22_000006_create_metric_samples_table", Run: createMetricSamplesTable},
+	{Name: "2026_12_22_000007_create_alert_tables", Run: createAlertTables},
 }

@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"app/handlers/alerts"
 	"app/handlers/channels"
 	"app/handlers/connections"
 	"app/handlers/dashboard"
@@ -35,11 +36,11 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/channels", channels.Index).Name("channels.index")
 		route.Get("/webhooks", webhooks.Index).Name("webhooks.index")
 		route.Get("/metrics/history", metrics.Index).Name("metrics.index")
+		route.Get("/alerts", alerts.Index).Name("alerts.index")
 		route.Get("/debug", debugconsole.Index).Name("debug.index")
 
 		// Every mutation is admin-only; viewers get a clear 403 from
-		// the guard even when calling the routes directly. Future
-		// mutating groups (e.g. alert rules) belong in here too.
+		// the guard even when calling the routes directly.
 		route.Middleware(guard.RequireAdmin{}).Group(func(route *routing.Router) {
 			route.Post("/apps", socketapps.Store).Name("apps.store")
 			route.Put("/apps/{socket_app}", socketapps.Update).Name("apps.update")
@@ -51,6 +52,11 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Post("/webhooks/{webhook_delivery}/retry", webhooks.Retry).Name("webhooks.retry")
 
 			route.Post("/debug/publish", debugconsole.Store).Name("debug.publish")
+
+			route.Post("/alerts", alerts.Store).Name("alerts.store")
+			route.Put("/alerts/{alert_rule}", alerts.Update).Name("alerts.update")
+			route.Post("/alerts/{alert_rule}/toggle", alerts.Toggle).Name("alerts.toggle")
+			route.Delete("/alerts/{alert_rule}", alerts.Destroy).Name("alerts.destroy")
 
 			route.Get("/users", users.Index).Name("users.index")
 			route.Post("/users", users.Store).Name("users.store")

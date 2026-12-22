@@ -13,8 +13,9 @@ Laravel Reverb is a fine socket server, but it has no UI: you cannot see who is 
 - **Dashboard** (Inertia + React + HeroUI, dark/light): overview with live counters, app management (create with secret shown once, rotate secret, enable/disable, allowed origins, per-app limits, webhook URL + events — all effective without restart), live connections with per-socket disconnect, channels with presence members, webhook deliveries with manual retry, and a debug console with a recent-event stream.
 - **SQLite by default** for single-node self-hosting — no Redis, no external database.
 - **Optional Redis scaling**: set `REDIS_URL` (plus a shared PostgreSQL `DATABASE_URL`) and run multiple app nodes behind a load balancer; presence, cache channels and webhook delivery are shared through Redis. See [Scaling with Redis](#scaling-with-redis-multiple-nodes).
-- **Role-based access control**: dashboard users are `admin` (full access, including user management under **Users**) or `viewer` (read-only — overview, apps, connections, channels, webhooks and the debug stream, with every mutation blocked by the backend with 403). Users that existed before RBAC and the seeded admin default to `admin`; the last admin cannot be demoted or deleted. User/role changes and other admin mutations are written to the audit log with the acting user.
+- **Role-based access control**: dashboard users are `admin` (full access, including user management under **Users**) or `viewer` (read-only — overview, apps, connections, channels, metrics, alerts, webhooks and the debug stream, with every mutation blocked by the backend with 403). Users that existed before RBAC and the seeded admin default to `admin`; the last admin cannot be demoted or deleted. User/role changes and other admin mutations are written to the audit log with the acting user.
 - **Historical metrics**: a sampler snapshots connections/channels/apps and cumulative message/webhook counters into the database (default every 60s, kept 30 days) and the **Metrics** page charts them over 1h/24h/7d/30d with hand-drawn SVG. With Redis scaling exactly one node samples per tick (Redis lock). See [Historical metrics](#historical-metrics).
+- **Alerts**: threshold rules over connections, channels, message rate and webhook failures, evaluated on each metrics sample, with firing/resolved webhooks (optional HMAC signing), cooldown anti-spam, and an event history. Admins manage rules under **Alerts**; viewers can read them. See [Alerts](#alerts).
 - Prometheus-style `/metrics`, health check at `/up`, audit log table for admin actions.
 
 ## Quickstart
@@ -219,6 +220,28 @@ METRICS_RETENTION_DAYS=30            # minimum 1
 
 With Redis scaling, each tick runs under a Redis lock (`ponta-socket:lock:metrics-sampler`, auto-renewed while held), so exactly one node writes each sample; if Redis is unreachable the tick is skipped rather than risking duplicates. Single-node mode always samples. A failed tick (database down, lock lost) is logged and retried next interval — sampling never blocks socket traffic. The Prometheus endpoint remains at `/metrics`; the dashboard page is `/metrics/history` to avoid colliding with it.
 
+## Alerts
+
+The **Alerts** page (sidebar) manages threshold rules over the historical metrics and shows their event history. Viewers can read rules and history; creating, editing, pausing and deleting rules is admin-only (backend-enforced, audited with the acting user). Rules are evaluated on every sampler tick, under the same Redis lock when scaling, so exactly one node evaluates and sends webhooks per tick. Setting `METRICS_SAMPLE_INTERVAL_SECONDS=0` disables alert evaluation too.
+
+A rule has a name, metric, operator (`>`, `≥`, `<`, `≤`), threshold, evaluation window, cooldown, webhook URL, optional signing secret, and an enabled flag:
+
+| Metric | Value compared |
+|---|---|
+| `connections`, `channels` | Gauge. Window `0` = latest sample; a longer window requires the condition to hold for **every** sample in the window (and enough history to cover it). |
+| `messages_in_rate`, `messages_out_rate` | Counter growth over the window, per second (reset-aware). |
+| `webhook_failures` | Failed webhook deliveries counted over the window. |
+
+Anti-spam is stateful: a rule sends **one** `firing` webhook when its condition becomes true, nothing more while it stays true, and **one** `resolved` webhook when it clears. After a firing notification it cannot fire again until the cooldown elapses (a breach inside the cooldown is suppressed; if it is still breaching afterwards, it fires then). Pausing, deleting, or editing a firing rule's condition resets it to OK without a resolved webhook. Every transition is stored in `alert_events` with its delivery outcome and pruned with the metrics retention.
+
+Each notification is a `POST` with a JSON body:
+
+```json
+{"rule_id": 1, "rule": "High connections", "metric": "connections", "operator": "gt", "threshold": 100, "value": 132, "status": "firing", "window_seconds": 300, "time": "2026-12-22T16:30:00Z"}
+```
+
+Headers: `Content-Type: application/json`, `User-Agent: ponta-socket/0.2`, `X-Ponta-Alert-Rule: <id>`, and — when the rule has a secret — `X-Ponta-Signature: <hex HMAC-SHA256 of the raw body, keyed with the rule secret>`. Without a secret the payload is unsigned. The secret is write-only in the dashboard (leave it blank on edit to keep it, or clear it explicitly). Delivery uses a 5s timeout and up to 2 attempts on network errors, 429 and 5xx; other 4xx responses are not retried. A failed delivery is recorded in the history and does **not** re-fire on the next tick. As with app webhooks, private/loopback URLs are allowed on purpose — only admins can create rules, so treat admin access accordingly.
+
 ## Architecture
 
 One Go binary — one process by default, or several identical nodes when Redis scaling is enabled (see above):
@@ -234,7 +257,7 @@ Laravel Go ships a Reverb-compatible server (`laravel reverb:start`), but its do
 
 ## Configuration
 
-See `.env.example`. The important ones: `APP_KEY`, `DATABASE_URL` (default `sqlite:storage/database.sqlite`; must be a shared Postgres when scaling), `REDIS_URL` (empty = single-node; set it to enable [multi-node scaling](#scaling-with-redis-multiple-nodes)), `SERVER_HOST`/`SERVER_PORT`, `ADMIN_EMAIL`/`ADMIN_PASSWORD` (first-run seeding), `SEED_DEMO_APP`.
+See `.env.example`. The important ones: `APP_KEY`, `DATABASE_URL` (default `sqlite:storage/database.sqlite`; must be a shared Postgres when scaling), `REDIS_URL` (empty = single-node; set it to enable [multi-node scaling](#scaling-with-redis-multiple-nodes)), `SERVER_HOST`/`SERVER_PORT`, `ADMIN_EMAIL`/`ADMIN_PASSWORD` (first-run seeding), `SEED_DEMO_APP`, `METRICS_SAMPLE_INTERVAL_SECONDS`/`METRICS_RETENTION_DAYS` (historical metrics + alerts).
 
 ## Tests
 
@@ -250,8 +273,8 @@ npm run build
 - **Laravel Go is beta** (pre-1.0). The framework version is pinned in `go.mod` (`go.laravel.com v0.4.0`); expect breaking changes on upgrade and read the bundled docs in the module before upgrading.
 - In single-node mode, cache-channel state and the webhook delivery queue live in process memory: a restart empties the cache and drops deliveries still waiting to retry (finished deliveries are in the database). With Redis scaling both move to Redis. Single-node webhook delivery is single-worker, so a slow receiver delays later webhooks (5s timeout, max 3 attempts each); in scaled mode ordering across nodes is not strictly guaranteed.
 - In scaled mode, metrics counters are per node (summed through the Redis registry) and the debug event stream shows only the node you are connected to.
-- No historical metrics/charts (counters are since process start; `/metrics` includes `socket_webhook_deliveries_total` by app and status), no teams (roles are global: admin/viewer), no billing.
+- Historical metrics are whole-server only (no per-app history or charts), sampled at one fixed interval; alert rules likewise watch whole-server metrics only. Live counters on the Overview are still since process start. No teams (roles are global: admin/viewer), no billing.
 - Debug event stream keeps payload previews in memory only (last 200 events), never persisted.
 - App secrets are stored in the database (needed to verify HMAC signatures) and shown only once at create/rotate. Protect the database file/volume accordingly.
 
-Roadmap: historical metrics + alerts, per-app API tokens, teams.
+Roadmap: ~~RBAC~~, ~~historical metrics + alerts~~ (done), per-app API tokens, teams.

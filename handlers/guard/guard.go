@@ -12,7 +12,7 @@ import (
 // RequireAdmin blocks every non-admin (viewer) request with a clear
 // 403. Wrap each mutating route group with it — app create/update/
 // delete/rotate-secret, connection disconnect, webhook retry, debug
-// publish, user management, and future alert-rule mutations — so the
+// publish, user management, and alert-rule mutations — so the
 // backend enforces read-only viewers even if the UI is bypassed.
 // Read routes stay outside the guard.
 type RequireAdmin struct{}

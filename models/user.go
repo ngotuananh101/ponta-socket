@@ -61,7 +61,7 @@ func (u *User) IsAdmin() bool {
 
 // AdminOnly is the reusable ability behind every mutating dashboard
 // action (apps, connections, webhooks, debug publish, user management,
-// and future alert rules). The route guard in handlers/guard enforces
+// and alert rules). The route guard in handlers/guard enforces
 // it for whole route groups; handlers may also check it directly with
 // auth.Authorize.
 func AdminOnly() auth.Ability[User] {

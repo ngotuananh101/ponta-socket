@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"net/http"
 	"time"
 
 	laravel "go.laravel.com"
@@ -27,6 +28,10 @@ type Services struct {
 	// disables sampling; retention is clamped to at least a day.
 	MetricsInterval  time.Duration
 	MetricsRetention time.Duration
+
+	// AlertHTTPClient sends alert webhooks; nil uses a 5s-timeout
+	// default. Tests point it at a local receiver.
+	AlertHTTPClient *http.Client
 }
 
 func New(env *config.Env, app *laravel.App) Services {
