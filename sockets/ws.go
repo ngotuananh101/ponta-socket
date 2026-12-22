@@ -42,9 +42,25 @@ type connection struct {
 	done      chan struct{}
 
 	mu       sync.Mutex
+	app      App    // last known app config, refreshed on every client frame
 	userID   string // from pusher:signin
 	userData json.RawMessage
 	subs     map[string]*subscription
+}
+
+func (c *connection) setApp(app App) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.app = app
+}
+
+// appSnapshot returns the last known app config. Webhooks fired by a
+// disconnect use it, so disabling/deleting an app still reports the
+// channel_vacated / member_removed it caused.
+func (c *connection) appSnapshot() App {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.app
 }
 
 func (c *connection) subscription(channel string) *subscription {
@@ -194,6 +210,7 @@ func (s *Hub) handleWebSocket(w http.ResponseWriter, r *http.Request) {
 	}
 	conn := &connection{
 		hub:         s,
+		app:         app,
 		ctx:         r.Context(),
 		ws:          ws,
 		socketID:    fmt.Sprintf("%d.%d", time.Now().UnixNano()/1e6, randomUint32()),
@@ -239,8 +256,9 @@ func (s *Hub) removeConnection(c *connection) {
 	c.subs = make(map[string]*subscription)
 	c.mu.Unlock()
 
+	app := c.appSnapshot()
 	for _, sub := range subs {
-		s.unsubscribe(c, sub, true)
+		s.unsubscribe(c, sub, app)
 	}
 	c.close()
 }
@@ -298,6 +316,7 @@ func (c *connection) readPump(app App) {
 		// Refresh app (secret rotation / disable takes effect live).
 		if fresh, ok := c.hub.lookup.ByID(c.ctx, c.appID); ok {
 			app = fresh
+			c.setApp(app)
 		}
 		switch {
 		case frame.Event == "pusher:ping":
@@ -305,11 +324,11 @@ func (c *connection) readPump(app App) {
 		case frame.Event == "pusher:subscribe":
 			c.handleSubscribe(app, frame.Data)
 		case frame.Event == "pusher:unsubscribe":
-			c.handleUnsubscribe(frame.Data)
+			c.handleUnsubscribe(app, frame.Data)
 		case frame.Event == "pusher:signin":
 			c.handleSignin(app, frame.Data)
 		case strings.HasPrefix(frame.Event, "client-"):
-			c.handleClientEvent(frame)
+			c.handleClientEvent(app, frame)
 		default:
 			c.sendError(4200, "Unknown event: "+frame.Event)
 		}
@@ -340,9 +359,8 @@ func (c *connection) handleSubscribe(app App, raw json.RawMessage) {
 		return
 	}
 	channel := data.Channel
-	typ := channelType(channel)
 
-	if typ == "private" || typ == "presence" {
+	if isPrivateChannel(channel) || isPresenceChannel(channel) {
 		if !verifyChannelAuth(app, c.socketID, channel, data.ChannelData, data.Auth) {
 			c.sendError(4009, "Invalid channel auth")
 			// pusher-js surfaces this as subscription_error on the channel.
@@ -354,7 +372,7 @@ func (c *connection) handleSubscribe(app App, raw json.RawMessage) {
 	}
 
 	sub := &subscription{channel: channel}
-	if typ == "presence" {
+	if isPresenceChannel(channel) {
 		var cd struct {
 			UserID   any             `json:"user_id"`
 			UserInfo json.RawMessage `json:"user_info"`
@@ -389,9 +407,10 @@ func (c *connection) handleSubscribe(app App, raw json.RawMessage) {
 	if s.channels[c.appID][channel] == nil {
 		s.channels[c.appID][channel] = make(map[string]*connection)
 	}
+	occupied := len(s.channels[c.appID][channel]) == 0
 	// Presence: is this user already present via another socket?
 	userAlreadyPresent := false
-	if typ == "presence" {
+	if isPresenceChannel(channel) {
 		for _, other := range s.channels[c.appID][channel] {
 			if os := other.subscription(channel); os != nil && os.userID == sub.userID {
 				userAlreadyPresent = true
@@ -403,9 +422,18 @@ func (c *connection) handleSubscribe(app App, raw json.RawMessage) {
 
 	c.sendSubscriptionSucceeded(sub)
 
-	if typ == "presence" && !userAlreadyPresent {
+	if occupied {
+		s.emitWebhook(app, WebhookEvent{Name: WebhookChannelOccupied, Channel: channel})
+	}
+	if isPresenceChannel(channel) && !userAlreadyPresent {
 		s.Publish(c.appID, channel, "pusher:member_added",
 			dataString(memberPayload(sub)), c.socketID, "system")
+		s.emitWebhook(app, WebhookEvent{
+			Name: WebhookMemberAdded, Channel: channel, UserID: sub.userID,
+		})
+	}
+	if isCacheChannel(channel) {
+		c.deliverCached(app, channel)
 	}
 }
 
@@ -418,7 +446,7 @@ func memberPayload(sub *subscription) map[string]any {
 }
 
 func (c *connection) sendSubscriptionSucceeded(sub *subscription) {
-	if channelType(sub.channel) != "presence" {
+	if !isPresenceChannel(sub.channel) {
 		c.sendEvent("pusher:subscription_succeeded", sub.channel, dataString(map[string]any{}))
 		return
 	}
@@ -452,7 +480,7 @@ func (c *connection) sendSubscriptionSucceeded(sub *subscription) {
 	}))
 }
 
-func (c *connection) handleUnsubscribe(raw json.RawMessage) {
+func (c *connection) handleUnsubscribe(app App, raw json.RawMessage) {
 	var data struct {
 		Channel string `json:"channel"`
 	}
@@ -466,35 +494,52 @@ func (c *connection) handleUnsubscribe(raw json.RawMessage) {
 	}
 	c.mu.Unlock()
 	if ok {
-		c.hub.unsubscribe(c, sub, false)
+		c.hub.unsubscribe(c, sub, app)
 	}
 }
 
-// unsubscribe removes membership and fires presence member_removed when
-// the user's last socket leaves.
-func (s *Hub) unsubscribe(c *connection, sub *subscription, disconnecting bool) {
+// unsubscribe removes membership, firing presence member_removed when
+// the user's last socket leaves and channel_vacated when the channel
+// empties — whatever caused it (unsubscribe, disconnect, dashboard
+// kick, terminate, app disable/delete).
+func (s *Hub) unsubscribe(c *connection, sub *subscription, app App) {
 	s.mu.Lock()
+	removed := false
+	vacated := false
 	userStillPresent := false
 	if chans, ok := s.channels[c.appID]; ok {
 		if subs, ok := chans[sub.channel]; ok {
-			delete(subs, c.socketID)
-			if channelType(sub.channel) == "presence" {
-				for _, other := range subs {
-					if os := other.subscription(sub.channel); os != nil && os.userID == sub.userID {
-						userStillPresent = true
+			if _, member := subs[c.socketID]; member {
+				removed = true
+				delete(subs, c.socketID)
+				if isPresenceChannel(sub.channel) {
+					for _, other := range subs {
+						if os := other.subscription(sub.channel); os != nil && os.userID == sub.userID {
+							userStillPresent = true
+						}
 					}
 				}
-			}
-			if len(subs) == 0 {
-				delete(chans, sub.channel)
+				if len(subs) == 0 {
+					delete(chans, sub.channel)
+					vacated = true
+				}
 			}
 		}
 	}
 	s.mu.Unlock()
+	if !removed {
+		return
+	}
 
-	if channelType(sub.channel) == "presence" && !userStillPresent {
+	if isPresenceChannel(sub.channel) && !userStillPresent {
 		s.Publish(c.appID, sub.channel, "pusher:member_removed",
 			dataString(map[string]any{"user_id": sub.userID}), c.socketID, "system")
+		s.emitWebhook(app, WebhookEvent{
+			Name: WebhookMemberRemoved, Channel: sub.channel, UserID: sub.userID,
+		})
+	}
+	if vacated {
+		s.emitWebhook(app, WebhookEvent{Name: WebhookChannelVacated, Channel: sub.channel})
 	}
 }
 
@@ -530,13 +575,13 @@ func (c *connection) handleSignin(app App, raw json.RawMessage) {
 	}))
 }
 
-func (c *connection) handleClientEvent(frame clientFrame) {
-	typ := channelType(frame.Channel)
-	if typ != "private" && typ != "presence" {
+func (c *connection) handleClientEvent(app App, frame clientFrame) {
+	if !isPrivateChannel(frame.Channel) && !isPresenceChannel(frame.Channel) {
 		c.sendError(4301, "Client events are only allowed on private and presence channels")
 		return
 	}
-	if c.subscription(frame.Channel) == nil {
+	sub := c.subscription(frame.Channel)
+	if sub == nil {
 		c.sendError(4301, "Not subscribed to channel "+frame.Channel)
 		return
 	}
@@ -545,4 +590,12 @@ func (c *connection) handleClientEvent(frame clientFrame) {
 		data = json.RawMessage(`{}`)
 	}
 	c.hub.Publish(c.appID, frame.Channel, frame.Event, data, c.socketID, "client")
+	ev := WebhookEvent{
+		Name: WebhookClientEvent, Channel: frame.Channel,
+		Event: frame.Event, Data: data, SocketID: c.socketID,
+	}
+	if isPresenceChannel(frame.Channel) {
+		ev.UserID = sub.userID
+	}
+	c.hub.emitWebhook(app, ev)
 }

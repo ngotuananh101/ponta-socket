@@ -32,6 +32,8 @@ type App struct {
 	MaxConnections           int64 // 0 = unlimited
 	MaxChannelsPerConnection int64
 	MaxMessageSize           int64 // bytes, 0 = default
+	WebhookURL               string
+	WebhookEvents            []string // enabled webhook types, see WebhookEventNames
 }
 
 // Lookup resolves apps from storage. It is called on connect, on every
@@ -47,6 +49,14 @@ type Lookup interface {
 type Config struct {
 	ActivityTimeout int // seconds advertised to clients (default 120)
 	EventBufferSize int // recent events kept for the debug console (default 200)
+
+	CacheTTL           time.Duration // cache-channel TTL (default 30m)
+	WebhookTimeout     time.Duration // per-attempt webhook timeout (default 5s)
+	WebhookMaxAttempts int           // total webhook attempts (default 3)
+	WebhookRetryDelay  time.Duration // first retry backoff, doubling (default 500ms)
+	WebhookHTTPClient  *http.Client  // optional; overrides WebhookTimeout
+	WebhookRecorder    WebhookRecorder
+	Now                func() time.Time // clock override for tests
 }
 
 // EventRecord is one entry in the in-memory debug event ring buffer.
@@ -61,8 +71,10 @@ type EventRecord struct {
 }
 
 type appCounters struct {
-	messagesIn  int64
-	messagesOut int64
+	messagesIn     int64
+	messagesOut    int64
+	webhookSuccess int64
+	webhookFailed  int64
 }
 
 // Hub holds all live socket state. Safe for concurrent use.
@@ -76,6 +88,16 @@ type Hub struct {
 	channels map[string]map[string]map[string]*connection // appID -> channel -> socketID -> conn
 	counters map[string]*appCounters
 	events   []EventRecord
+	cache    map[string]map[string]cachedEvent // appID -> channel -> last REST event
+
+	webhookWG    sync.WaitGroup
+	webhookQueue chan webhookJob
+}
+
+type webhookJob struct {
+	app     App
+	payload []byte
+	events  []WebhookEvent
 }
 
 func New(cfg Config, lookup Lookup) *Hub {
@@ -85,14 +107,38 @@ func New(cfg Config, lookup Lookup) *Hub {
 	if cfg.EventBufferSize <= 0 {
 		cfg.EventBufferSize = 200
 	}
-	return &Hub{
-		cfg:      cfg,
-		lookup:   lookup,
-		started:  time.Now(),
-		conns:    make(map[string]*connection),
-		channels: make(map[string]map[string]map[string]*connection),
-		counters: make(map[string]*appCounters),
+	if cfg.WebhookMaxAttempts <= 0 {
+		cfg.WebhookMaxAttempts = 3
 	}
+	if cfg.WebhookRetryDelay <= 0 {
+		cfg.WebhookRetryDelay = 500 * time.Millisecond
+	}
+	h := &Hub{
+		cfg:          cfg,
+		lookup:       lookup,
+		started:      time.Now(),
+		conns:        make(map[string]*connection),
+		channels:     make(map[string]map[string]map[string]*connection),
+		counters:     make(map[string]*appCounters),
+		cache:        make(map[string]map[string]cachedEvent),
+		webhookQueue: make(chan webhookJob, 256),
+	}
+	// One delivery worker keeps webhook order (occupied before
+	// member_added before cache_miss) without blocking socket paths.
+	go func() {
+		for job := range h.webhookQueue {
+			h.deliverWebhook(job.app, job.payload, job.events)
+			h.webhookWG.Done()
+		}
+	}()
+	return h
+}
+
+func (h *Hub) now() time.Time {
+	if h.cfg.Now != nil {
+		return h.cfg.Now()
+	}
+	return time.Now()
 }
 
 // WebSocketHandler serves /app/{app_key}.
@@ -117,11 +163,15 @@ func (h *Hub) handleMetrics(w http.ResponseWriter, r *http.Request) {
 	b.WriteString("# HELP socket_connections Current WebSocket connections\n# TYPE socket_connections gauge\n")
 	b.WriteString("# HELP socket_messages_in_total Messages received from clients\n# TYPE socket_messages_in_total counter\n")
 	b.WriteString("# HELP socket_messages_out_total Messages delivered to clients\n# TYPE socket_messages_out_total counter\n")
+	b.WriteString("# HELP socket_webhook_deliveries_total Webhook deliveries by final status\n# TYPE socket_webhook_deliveries_total counter\n")
 	fmt.Fprintf(&b, "socket_connections %d\n", h.ConnectionCount())
 	for appID := range h.countersSnapshot() {
 		in, out := h.Counters(appID)
 		fmt.Fprintf(&b, "socket_messages_in_total{app_id=%q} %d\n", appID, in)
 		fmt.Fprintf(&b, "socket_messages_out_total{app_id=%q} %d\n", appID, out)
+		success, failed := h.WebhookCounters(appID)
+		fmt.Fprintf(&b, "socket_webhook_deliveries_total{app_id=%q,status=\"success\"} %d\n", appID, success)
+		fmt.Fprintf(&b, "socket_webhook_deliveries_total{app_id=%q,status=\"failed\"} %d\n", appID, failed)
 	}
 	w.Header().Set("Content-Type", "text/plain; version=0.0.4")
 	w.Write([]byte(b.String()))
@@ -179,6 +229,32 @@ func (h *Hub) countIn(appID string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.counterLocked(appID).messagesIn++
+}
+
+// WebhookCounters returns final webhook delivery counts for an app.
+func (h *Hub) WebhookCounters(appID string) (success, failed int64) {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	if c, ok := h.counters[appID]; ok {
+		return c.webhookSuccess, c.webhookFailed
+	}
+	return 0, 0
+}
+
+// RecordWebhookResult counts a delivery finished outside the hub
+// (manual retry from the dashboard) in the same metrics.
+func (h *Hub) RecordWebhookResult(appID string, success bool) {
+	h.countWebhook(appID, success)
+}
+
+func (h *Hub) countWebhook(appID string, success bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if success {
+		h.counterLocked(appID).webhookSuccess++
+	} else {
+		h.counterLocked(appID).webhookFailed++
+	}
 }
 
 func (h *Hub) countOut(appID string, n int) {
@@ -244,9 +320,15 @@ type ChannelInfo struct {
 
 func channelType(name string) string {
 	switch {
-	case strings.HasPrefix(name, "presence-"):
+	case strings.HasPrefix(name, "presence-cache-"):
+		return "presence-cache"
+	case strings.HasPrefix(name, "private-cache-"):
+		return "private-cache"
+	case strings.HasPrefix(name, "cache-"):
+		return "cache"
+	case isPresenceChannel(name):
 		return "presence"
-	case strings.HasPrefix(name, "private-"):
+	case isPrivateChannel(name):
 		return "private"
 	default:
 		return "public"
@@ -267,7 +349,7 @@ func (h *Hub) Channels(appID, prefix string) []ChannelInfo {
 				continue
 			}
 			info := ChannelInfo{AppID: aid, Name: name, Type: channelType(name), SubscriptionCount: len(subs)}
-			if info.Type == "presence" {
+			if isPresenceChannel(name) {
 				users := map[string]bool{}
 				for _, c := range subs {
 					if sub := c.subscription(name); sub != nil && sub.userID != "" {
@@ -295,6 +377,11 @@ func (h *Hub) Channels(appID, prefix string) []ChannelInfo {
 // Publish delivers an event to a channel's subscribers and returns the
 // number of deliveries. excludeSocket skips one connection.
 func (h *Hub) Publish(appID, channel, event string, data json.RawMessage, excludeSocket, source string) int {
+	// Only server-triggered (REST) events populate cache channels;
+	// client events and dashboard publishes must not overwrite them.
+	if source == "rest" && isCacheChannel(channel) {
+		h.storeCache(appID, channel, event, data)
+	}
 	msg, err := marshalMessage(event, channel, data)
 	if err != nil {
 		return 0
@@ -349,8 +436,10 @@ func (h *Hub) DisconnectSocket(socketID string) bool {
 	return true
 }
 
-// DisconnectApp closes every connection of an app (disable/delete).
+// DisconnectApp closes every connection of an app (disable/delete)
+// and drops its cached channel events.
 func (h *Hub) DisconnectApp(appID string) int {
+	h.clearAppCache(appID)
 	h.mu.RLock()
 	var targets []*connection
 	for _, c := range h.conns {

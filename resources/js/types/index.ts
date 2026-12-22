@@ -8,6 +8,8 @@ export interface SocketApp {
     max_connections: number;
     max_channels_per_connection: number;
     max_message_size: number;
+    webhook_url: string;
+    webhook_events: string[];
     created_at: string;
     updated_at: string;
 }
@@ -54,6 +56,31 @@ export interface EventRecord {
     event: string;
     source: string;
     data: string;
+}
+
+export const WEBHOOK_EVENTS = [
+    'channel_occupied',
+    'channel_vacated',
+    'member_added',
+    'member_removed',
+    'client_event',
+    'cache_miss',
+] as const;
+
+export interface WebhookDelivery {
+    id: number;
+    socket_app_id: number | null;
+    app_id: string;
+    app_name: string;
+    url: string;
+    events: string[];
+    payload: string;
+    status: 'success' | 'failed';
+    http_status: number;
+    attempts: number;
+    error: string;
+    created_at: string;
+    updated_at: string;
 }
 
 export interface CreatedApp {

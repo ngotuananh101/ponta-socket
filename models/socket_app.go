@@ -25,6 +25,8 @@ type SocketApp struct {
 	MaxConnections           int64             `json:"max_connections"`
 	MaxChannelsPerConnection int64             `json:"max_channels_per_connection"`
 	MaxMessageSize           int64             `json:"max_message_size"`
+	WebhookURL               string            `json:"webhook_url"`
+	WebhookEvents            db.JSON[[]string] `json:"webhook_events"`
 	CreatedAt                time.Time         `json:"created_at"`
 	UpdatedAt                time.Time         `json:"updated_at"`
 }
@@ -52,5 +54,6 @@ func NewSocketApp(name string, origins []string) SocketApp {
 		Enabled:                  true,
 		MaxChannelsPerConnection: 100,
 		MaxMessageSize:           10240,
+		WebhookEvents:            db.NewJSON([]string{}),
 	}
 }

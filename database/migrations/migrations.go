@@ -9,4 +9,6 @@ var All = []db.Migration{
 	{Name: "0001_01_01_000003_create_jobs_table", Run: createJobsTable},
 	{Name: "2026_12_22_000001_create_socket_apps_table", Run: createSocketAppsTable},
 	{Name: "2026_12_22_000002_create_audit_logs_table", Run: createAuditLogsTable},
+	{Name: "2026_12_22_000003_add_webhook_config_to_socket_apps", Run: addWebhookConfigToSocketApps},
+	{Name: "2026_12_22_000004_create_webhook_deliveries_table", Run: createWebhookDeliveriesTable},
 }

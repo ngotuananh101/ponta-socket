@@ -14,6 +14,7 @@ import (
 	"app/handlers/debugconsole"
 	"app/handlers/sessions"
 	"app/handlers/socketapps"
+	"app/handlers/webhooks"
 )
 
 func Web(route *routing.Router, cfg *config.Config) {
@@ -36,6 +37,9 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Delete("/connections/{socket_id}", connections.Destroy).Name("connections.destroy")
 
 		route.Get("/channels", channels.Index).Name("channels.index")
+
+		route.Get("/webhooks", webhooks.Index).Name("webhooks.index")
+		route.Post("/webhooks/{webhook_delivery}/retry", webhooks.Retry).Name("webhooks.retry")
 
 		route.Get("/debug", debugconsole.Index).Name("debug.index")
 		route.Post("/debug/publish", debugconsole.Store).Name("debug.publish")

@@ -25,7 +25,9 @@ type Services struct {
 
 func New(env *config.Env, app *laravel.App) Services {
 	return Services{
-		Hub:           sockets.New(sockets.Config{}, appLookup{}),
+		Hub: sockets.New(sockets.Config{
+			WebhookRecorder: webhookRecorder{ctx: app.Context(context.Background())},
+		}, appLookup{}),
 		AdminEmail:    env.String("ADMIN_EMAIL"),
 		AdminPassword: env.String("ADMIN_PASSWORD"),
 		SeedDemoApp:   env.String("SEED_DEMO_APP", "true") == "true",
@@ -68,5 +70,7 @@ func toSocketsApp(app models.SocketApp) sockets.App {
 		MaxConnections:           app.MaxConnections,
 		MaxChannelsPerConnection: app.MaxChannelsPerConnection,
 		MaxMessageSize:           app.MaxMessageSize,
+		WebhookURL:               app.WebhookURL,
+		WebhookEvents:            app.WebhookEvents.V,
 	}
 }

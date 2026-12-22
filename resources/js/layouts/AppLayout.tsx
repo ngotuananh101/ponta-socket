@@ -6,6 +6,7 @@ const nav = [
     { href: '/apps', label: 'Apps' },
     { href: '/connections', label: 'Connections' },
     { href: '/channels', label: 'Channels' },
+    { href: '/webhooks', label: 'Webhooks' },
     { href: '/debug', label: 'Debug Console' },
 ];
 

@@ -130,7 +130,7 @@ func (s *Hub) restChannels(w http.ResponseWriter, r *http.Request, appID string)
 	channels := map[string]any{}
 	for _, ch := range s.Channels(appID, prefix) {
 		entry := map[string]any{}
-		if strings.Contains(info, "user_count") && ch.Type == "presence" {
+		if strings.Contains(info, "user_count") && isPresenceChannel(ch.Name) {
 			entry["user_count"] = ch.UserCount
 		}
 		if strings.Contains(info, "subscription_count") {
@@ -146,7 +146,7 @@ func (s *Hub) restChannel(w http.ResponseWriter, r *http.Request, appID, channel
 	for _, ch := range s.Channels(appID, "") {
 		if ch.Name == channel {
 			resp := map[string]any{"occupied": true}
-			if strings.Contains(info, "user_count") && ch.Type == "presence" {
+			if strings.Contains(info, "user_count") && isPresenceChannel(ch.Name) {
 				resp["user_count"] = ch.UserCount
 			}
 			if strings.Contains(info, "subscription_count") {

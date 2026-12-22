@@ -2,6 +2,7 @@ import { router, useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import AppLayout, { Card, dangerBtn, ghostBtn, inputClass, labelClass, primaryBtn } from '@/layouts/AppLayout';
+import { WEBHOOK_EVENTS } from '@/types';
 import type { AppStat, CreatedApp } from '@/types';
 
 interface Props {
@@ -16,7 +17,9 @@ interface AppFormData {
     max_connections: number;
     max_channels_per_connection: number;
     max_message_size: number;
-    [key: string]: string | number | boolean;
+    webhook_url: string;
+    webhook_events: string[];
+    [key: string]: string | number | boolean | string[];
 }
 
 const emptyForm: AppFormData = {
@@ -26,6 +29,8 @@ const emptyForm: AppFormData = {
     max_connections: 0,
     max_channels_per_connection: 100,
     max_message_size: 10240,
+    webhook_url: '',
+    webhook_events: [],
 };
 
 export default function AppsIndex({ apps }: Props) {
@@ -50,6 +55,8 @@ export default function AppsIndex({ apps }: Props) {
             max_connections: app.max_connections,
             max_channels_per_connection: app.max_channels_per_connection,
             max_message_size: app.max_message_size,
+            webhook_url: app.webhook_url ?? '',
+            webhook_events: app.webhook_events ?? [],
         });
         setShowCreate(true);
     }
@@ -113,6 +120,39 @@ export default function AppsIndex({ apps }: Props) {
                             <label className={labelClass}>Max message size (bytes)</label>
                             <input type="number" min={256} className={inputClass} value={form.data.max_message_size} onChange={(e) => form.setData('max_message_size', Number(e.target.value))} />
                         </div>
+                        <div className="md:col-span-2">
+                            <label className={labelClass}>Webhook URL (empty = webhooks off)</label>
+                            <input
+                                className={inputClass}
+                                value={form.data.webhook_url}
+                                onChange={(e) => form.setData('webhook_url', e.target.value)}
+                                placeholder="https://example.com/pusher/webhook"
+                            />
+                            {form.errors.webhook_url && <p className="mt-1 text-xs text-red-400">{form.errors.webhook_url}</p>}
+                        </div>
+                        <fieldset className="md:col-span-2">
+                            <legend className={labelClass}>Webhook events</legend>
+                            <div className="flex flex-wrap gap-x-5 gap-y-2">
+                                {WEBHOOK_EVENTS.map((event) => (
+                                    <label key={event} className="flex items-center gap-2 text-sm text-zinc-300">
+                                        <input
+                                            type="checkbox"
+                                            checked={form.data.webhook_events.includes(event)}
+                                            onChange={(e) =>
+                                                form.setData(
+                                                    'webhook_events',
+                                                    e.target.checked
+                                                        ? [...form.data.webhook_events, event]
+                                                        : form.data.webhook_events.filter((x) => x !== event),
+                                                )
+                                            }
+                                            className="rounded border-zinc-700 bg-zinc-900"
+                                        />
+                                        <span className="font-mono text-xs">{event}</span>
+                                    </label>
+                                ))}
+                            </div>
+                        </fieldset>
                         <label className="flex items-end gap-2 pb-2 text-sm text-zinc-300">
                             <input type="checkbox" checked={form.data.enabled} onChange={(e) => form.setData('enabled', e.target.checked)} className="rounded border-zinc-700 bg-zinc-900" />
                             Enabled
@@ -137,6 +177,7 @@ export default function AppsIndex({ apps }: Props) {
                             <th className="px-4 py-3 font-medium">Key</th>
                             <th className="px-4 py-3 font-medium">Origins</th>
                             <th className="px-4 py-3 font-medium">Live</th>
+                            <th className="px-4 py-3 font-medium">Webhook</th>
                             <th className="px-4 py-3 font-medium">Status</th>
                             <th className="px-4 py-3 font-medium">Actions</th>
                         </tr>
@@ -152,6 +193,16 @@ export default function AppsIndex({ apps }: Props) {
                                 <td className="px-4 py-3 text-xs text-zinc-400">{app.allowed_origins.join(', ') || '—'}</td>
                                 <td className="px-4 py-3 tabular-nums">
                                     {app.connections} conn · {app.channels} ch
+                                </td>
+                                <td className="max-w-48 px-4 py-3 text-xs text-zinc-400">
+                                    {app.webhook_url ? (
+                                        <>
+                                            <div className="truncate font-mono" title={app.webhook_url}>{app.webhook_url}</div>
+                                            <div className="text-zinc-500">{app.webhook_events.length} event(s)</div>
+                                        </>
+                                    ) : (
+                                        '—'
+                                    )}
                                 </td>
                                 <td className="px-4 py-3">
                                     <span className={app.enabled ? 'text-emerald-400' : 'text-red-400'}>{app.enabled ? 'Enabled' : 'Disabled'}</span>
@@ -185,7 +236,7 @@ export default function AppsIndex({ apps }: Props) {
                         ))}
                         {apps.length === 0 && (
                             <tr>
-                                <td colSpan={6} className="px-4 py-8 text-center text-zinc-500">No apps yet.</td>
+                                <td colSpan={7} className="px-4 py-8 text-center text-zinc-500">No apps yet.</td>
                             </tr>
                         )}
                     </tbody>

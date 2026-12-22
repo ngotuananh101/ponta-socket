@@ -13,15 +13,18 @@ import (
 	"app/handlers/dashboard"
 	"app/models"
 	"app/services"
+	"app/sockets"
 )
 
 type AppForm struct {
-	Name                     string `json:"name"`
-	AllowedOrigins           string `json:"allowed_origins"` // comma or newline separated
-	Enabled                  bool   `json:"enabled"`
-	MaxConnections           int64  `json:"max_connections"`
-	MaxChannelsPerConnection int64  `json:"max_channels_per_connection"`
-	MaxMessageSize           int64  `json:"max_message_size"`
+	Name                     string   `json:"name"`
+	AllowedOrigins           string   `json:"allowed_origins"` // comma or newline separated
+	Enabled                  bool     `json:"enabled"`
+	MaxConnections           int64    `json:"max_connections"`
+	MaxChannelsPerConnection int64    `json:"max_channels_per_connection"`
+	MaxMessageSize           int64    `json:"max_message_size"`
+	WebhookURL               string   `json:"webhook_url"`
+	WebhookEvents            []string `json:"webhook_events"`
 }
 
 func (f *AppForm) Rules() validation.Rules {
@@ -31,6 +34,24 @@ func (f *AppForm) Rules() validation.Rules {
 		rule.Field(&f.MaxChannelsPerConnection, rule.Min(1)),
 		rule.Field(&f.MaxMessageSize, rule.Min(256)),
 	)
+}
+
+// cleanWebhook validates the webhook URL (empty disables webhooks)
+// and keeps only known event names, in canonical order.
+func (f *AppForm) cleanWebhook() (events []string, ok bool) {
+	f.WebhookURL = strings.TrimSpace(f.WebhookURL)
+	if f.WebhookURL != "" && !sockets.ValidateWebhookURL(f.WebhookURL) {
+		return nil, false
+	}
+	events = []string{}
+	for _, name := range sockets.WebhookEventNames {
+		for _, chosen := range f.WebhookEvents {
+			if chosen == name {
+				events = append(events, name)
+			}
+		}
+	}
+	return events, true
 }
 
 func parseOrigins(raw string) []string {
@@ -56,7 +77,13 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	webhookEvents, ok := form.cleanWebhook()
+	if !ok {
+		return web.Invalid("webhook_url", "Webhook URL must be a valid http(s) URL.")
+	}
 	app := models.NewSocketApp(form.Name, parseOrigins(form.AllowedOrigins))
+	app.WebhookURL = form.WebhookURL
+	app.WebhookEvents = db.NewJSON(webhookEvents)
 	app.Enabled = form.Enabled
 	app.MaxConnections = form.MaxConnections
 	if form.MaxChannelsPerConnection > 0 {
@@ -85,6 +112,10 @@ func Update(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	webhookEvents, ok := form.cleanWebhook()
+	if !ok {
+		return web.Invalid("webhook_url", "Webhook URL must be a valid http(s) URL.")
+	}
 	wasEnabled := app.Enabled
 	err = model.Update(r, &app, db.Values{
 		"name":                        form.Name,
@@ -93,6 +124,8 @@ func Update(r *web.Request) *web.Response {
 		"max_connections":             form.MaxConnections,
 		"max_channels_per_connection": form.MaxChannelsPerConnection,
 		"max_message_size":            form.MaxMessageSize,
+		"webhook_url":                 form.WebhookURL,
+		"webhook_events":              db.NewJSON(webhookEvents),
 	})
 	if err != nil {
 		return web.Fail(err)
