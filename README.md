@@ -43,6 +43,32 @@ SERVER_HOST=0.0.0.0 SERVER_PORT=8000 ./app
 
 Or with Docker: `docker compose up --build` (SQLite data persists in the `storage` volume; set `ADMIN_EMAIL`/`ADMIN_PASSWORD`/`APP_KEY` in the environment first, then run migrations/seeding inside the container as shown in `docker-compose.yml`).
 
+## Deploy on a VPS (Docker Compose)
+
+Domain/HTTPS/reverse proxy in front of the app port is your own layer; this
+stack only runs the app and publishes one port.
+
+```sh
+git clone <repo> ponta-socket && cd ponta-socket
+cp .env.production.example .env   # fill APP_PORT, APP_URL, APP_KEY, ADMIN_*
+docker compose -f docker-compose.prod.yml up -d --build
+curl http://localhost:8000/up    # adjust to your APP_PORT
+```
+
+Migrations and the first admin seed run automatically on start and are
+idempotent — restarts never reset the admin password or data. SQLite lives
+in the `storage` volume. Run **exactly one instance** (live socket state and
+SQLite are single-node). Update with `git pull` then the same `up -d --build`
+command. Point clients at your public host (see below; `wss`/443 if your
+proxy terminates TLS).
+
+Backup / restore the SQLite database:
+
+```sh
+./scripts/backup.sh              # online .backup into ./backups/, keeps 14
+./scripts/restore.sh backups/database-<timestamp>.sqlite
+```
+
 ## Connecting clients
 
 ### pusher-js / Laravel Echo

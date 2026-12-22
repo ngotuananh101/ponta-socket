@@ -23,6 +23,8 @@ Thumbs.db
 # Local product brief / notes — not tracked
 /docs/
 
+/backups/
+
 # Local SQLite database
 /storage/*.sqlite
 /storage/*.sqlite-*

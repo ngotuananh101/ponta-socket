@@ -1,0 +1,38 @@
+# Production stack for a single VPS. Only the app; domain/HTTPS/reverse
+# proxy in front of APP_PORT is the operator's own layer.
+# Usage: cp .env.production.example .env, fill it in, then
+#   docker compose -f docker-compose.prod.yml up -d --build
+name: ponta-socket
+
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      APP_URL: ${APP_URL:?set APP_URL in .env}
+      APP_KEY: ${APP_KEY:?set APP_KEY in .env (see .env.production.example)}
+      SERVER_HOST: 0.0.0.0
+      SERVER_PORT: "8000"
+      DATABASE_URL: sqlite:storage/database.sqlite
+      SEED_DEMO_APP: ${SEED_DEMO_APP:-false}
+    ports:
+      - "${APP_PORT:-8000}:8000"
+    volumes:
+      - storage:/app/storage
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8000/up"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  storage:
