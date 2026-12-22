@@ -276,6 +276,22 @@ func (h *Hub) WebhookCounters(appID string) (success, failed int64) {
 	return success, failed
 }
 
+// WebhookTotals returns summed final webhook delivery counts across
+// apps and, when Redis scaling is on, across nodes.
+func (h *Hub) WebhookTotals() (success, failed int64) {
+	h.mu.RLock()
+	for _, c := range h.counters {
+		success += c.webhookSuccess
+		failed += c.webhookFailed
+	}
+	h.mu.RUnlock()
+	for _, remote := range h.remoteCounters() {
+		success += remote.WhOK
+		failed += remote.WhFail
+	}
+	return success, failed
+}
+
 // RecordWebhookResult counts a delivery finished outside the hub
 // (manual retry from the dashboard) in the same metrics.
 func (h *Hub) RecordWebhookResult(appID string, success bool) {

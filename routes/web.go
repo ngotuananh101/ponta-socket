@@ -13,6 +13,7 @@ import (
 	"app/handlers/dashboard"
 	"app/handlers/debugconsole"
 	"app/handlers/guard"
+	"app/handlers/metrics"
 	"app/handlers/sessions"
 	"app/handlers/socketapps"
 	"app/handlers/users"
@@ -33,6 +34,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/connections", connections.Index).Name("connections.index")
 		route.Get("/channels", channels.Index).Name("channels.index")
 		route.Get("/webhooks", webhooks.Index).Name("webhooks.index")
+		route.Get("/metrics/history", metrics.Index).Name("metrics.index")
 		route.Get("/debug", debugconsole.Index).Name("debug.index")
 
 		// Every mutation is admin-only; viewers get a clear 403 from

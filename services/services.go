@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"time"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
@@ -21,10 +22,23 @@ type Services struct {
 	AdminEmail    string
 	AdminPassword string
 	SeedDemoApp   bool
+
+	// Historical metrics sampler (see metrics.go). Interval 0
+	// disables sampling; retention is clamped to at least a day.
+	MetricsInterval  time.Duration
+	MetricsRetention time.Duration
 }
 
 func New(env *config.Env, app *laravel.App) Services {
-	return Services{
+	intervalSeconds := env.Int("METRICS_SAMPLE_INTERVAL_SECONDS", 60)
+	if intervalSeconds < 0 {
+		intervalSeconds = 0
+	}
+	retentionDays := env.Int("METRICS_RETENTION_DAYS", 30)
+	if retentionDays < 1 {
+		retentionDays = 1
+	}
+	svc := Services{
 		Hub: sockets.New(sockets.Config{
 			WebhookRecorder: webhookRecorder{ctx: app.Context(context.Background())},
 			// Empty REDIS_URL = single-node; set it (with a shared
@@ -32,10 +46,18 @@ func New(env *config.Env, app *laravel.App) Services {
 			RedisURL: env.String("REDIS_URL"),
 			NodeID:   env.String("PONTA_NODE_ID"),
 		}, appLookup{}),
-		AdminEmail:    env.String("ADMIN_EMAIL"),
-		AdminPassword: env.String("ADMIN_PASSWORD"),
-		SeedDemoApp:   env.String("SEED_DEMO_APP", "true") == "true",
+		AdminEmail:       env.String("ADMIN_EMAIL"),
+		AdminPassword:    env.String("ADMIN_PASSWORD"),
+		SeedDemoApp:      env.String("SEED_DEMO_APP", "true") == "true",
+		MetricsInterval:  time.Duration(intervalSeconds) * time.Second,
+		MetricsRetention: time.Duration(retentionDays) * 24 * time.Hour,
 	}
+	// The sampler runs in-process beside the hub. Tests drive
+	// MetricsTick directly instead of racing a background goroutine.
+	if env.String("APP_ENV") != "testing" {
+		svc.startMetricsSampler(app.Context(context.Background()))
+	}
+	return svc
 }
 
 func From(ctx context.Context) *Services {

@@ -30,6 +30,28 @@ export interface Overview {
     uptime_sec: number;
 }
 
+/** One downsampled bucket of the Metrics history series. */
+export interface MetricPoint {
+    time: string;
+    connections: number;
+    channels: number;
+    apps: number;
+    messages_in_rate: number;
+    messages_out_rate: number;
+    webhook_failed_rate: number;
+}
+
+/** Live counters shown at the top of the Metrics page. */
+export interface MetricsCurrent {
+    connections: number;
+    channels: number;
+    messages_in: number;
+    messages_out: number;
+    webhook_success: number;
+    webhook_failed: number;
+    uptime_sec: number;
+}
+
 export interface ConnectionInfo {
     socket_id: string;
     app_id: string;

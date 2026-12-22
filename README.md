@@ -14,6 +14,7 @@ Laravel Reverb is a fine socket server, but it has no UI: you cannot see who is 
 - **SQLite by default** for single-node self-hosting — no Redis, no external database.
 - **Optional Redis scaling**: set `REDIS_URL` (plus a shared PostgreSQL `DATABASE_URL`) and run multiple app nodes behind a load balancer; presence, cache channels and webhook delivery are shared through Redis. See [Scaling with Redis](#scaling-with-redis-multiple-nodes).
 - **Role-based access control**: dashboard users are `admin` (full access, including user management under **Users**) or `viewer` (read-only — overview, apps, connections, channels, webhooks and the debug stream, with every mutation blocked by the backend with 403). Users that existed before RBAC and the seeded admin default to `admin`; the last admin cannot be demoted or deleted. User/role changes and other admin mutations are written to the audit log with the acting user.
+- **Historical metrics**: a sampler snapshots connections/channels/apps and cumulative message/webhook counters into the database (default every 60s, kept 30 days) and the **Metrics** page charts them over 1h/24h/7d/30d with hand-drawn SVG. With Redis scaling exactly one node samples per tick (Redis lock). See [Historical metrics](#historical-metrics).
 - Prometheus-style `/metrics`, health check at `/up`, audit log table for admin actions.
 
 ## Quickstart
@@ -206,6 +207,17 @@ if (!hash_equals($expected, $_SERVER['HTTP_X_PUSHER_SIGNATURE'] ?? '')) {
 Deliveries are asynchronous (a single in-process queue in single-node mode, so order is preserved; a Redis Stream consumer group when scaling, where ordering across nodes is not strictly guaranteed) with a 5s timeout per attempt and up to 3 attempts with doubling backoff on network errors, 429 and 5xx; other 4xx responses are not retried. Nothing is sent while the app is disabled, the URL is empty, or the event type is not enabled. Every finished delivery is stored (payload included) and shown under **Webhooks**, where failed deliveries can be retried manually — the stored payload is re-sent to the app's *current* URL, signed with its *current* secret. Only the 500 most recent deliveries per app are kept.
 
 The URL must be `http` or `https`, but private/loopback targets are deliberately allowed: this is self-hosted, and webhooks to `localhost`/LAN services are a primary use case. Only dashboard admins can set webhook URLs, so treat admin access accordingly.
+
+## Historical metrics
+
+The **Metrics** page (sidebar, read-only for viewers) shows live counters plus history charts for connections, channels, message rate (in/out per second) and webhook failure rate over **1h / 24h / 7d / 30d**. A sampler goroutine in the app process writes one `metric_samples` row per interval: connections/channels/apps are gauges at sample time, message and webhook counts are cumulative counters (summed across nodes when scaling; a node restart resets its counters and rate calculations treat the drop as a reset, never as negative traffic). The backend downsamples into fixed buckets per range (30s / 15m / 1h / 6h — gauge averages, counter rates), so charts stay at ~120 points. Samples older than the retention window are pruned on each tick.
+
+```sh
+METRICS_SAMPLE_INTERVAL_SECONDS=60   # 0 disables sampling
+METRICS_RETENTION_DAYS=30            # minimum 1
+```
+
+With Redis scaling, each tick runs under a Redis lock (`ponta-socket:lock:metrics-sampler`, auto-renewed while held), so exactly one node writes each sample; if Redis is unreachable the tick is skipped rather than risking duplicates. Single-node mode always samples. A failed tick (database down, lock lost) is logged and retried next interval — sampling never blocks socket traffic. The Prometheus endpoint remains at `/metrics`; the dashboard page is `/metrics/history` to avoid colliding with it.
 
 ## Architecture
 
