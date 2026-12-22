@@ -1,0 +1,72 @@
+package services
+
+import (
+	"context"
+
+	laravel "go.laravel.com"
+	"go.laravel.com/config"
+	"go.laravel.com/model"
+
+	"app/models"
+	"app/sockets"
+)
+
+// Services holds the application's shared services. The socket hub lives
+// here so Bare-route handlers and dashboard handlers share one instance
+// (and therefore one view of live connections) in the same process.
+type Services struct {
+	Hub *sockets.Hub
+
+	// First-run seeding inputs (see database/seeders).
+	AdminEmail    string
+	AdminPassword string
+	SeedDemoApp   bool
+}
+
+func New(env *config.Env, app *laravel.App) Services {
+	return Services{
+		Hub:           sockets.New(sockets.Config{}, appLookup{}),
+		AdminEmail:    env.String("ADMIN_EMAIL"),
+		AdminPassword: env.String("ADMIN_PASSWORD"),
+		SeedDemoApp:   env.String("SEED_DEMO_APP", "true") == "true",
+	}
+}
+
+func From(ctx context.Context) *Services {
+	return laravel.ServicesOf[*Services](ctx)
+}
+
+// appLookup resolves socket apps from the database on every call, so
+// dashboard changes (rotate secret, disable, limits) take effect for
+// new connections and subscribes without a restart.
+type appLookup struct{}
+
+func (appLookup) ByKey(ctx context.Context, key string) (sockets.App, bool) {
+	app, err := model.Query[models.SocketApp]().WhereEq("key", key).First(ctx)
+	if err != nil {
+		return sockets.App{}, false
+	}
+	return toSocketsApp(app), true
+}
+
+func (appLookup) ByID(ctx context.Context, id string) (sockets.App, bool) {
+	app, err := model.Query[models.SocketApp]().WhereEq("app_id", id).First(ctx)
+	if err != nil {
+		return sockets.App{}, false
+	}
+	return toSocketsApp(app), true
+}
+
+func toSocketsApp(app models.SocketApp) sockets.App {
+	return sockets.App{
+		ID:                       app.AppID,
+		Key:                      app.Key,
+		Secret:                   app.Secret,
+		Name:                     app.Name,
+		AllowedOrigins:           app.AllowedOrigins.V,
+		Enabled:                  app.Enabled,
+		MaxConnections:           app.MaxConnections,
+		MaxChannelsPerConnection: app.MaxChannelsPerConnection,
+		MaxMessageSize:           app.MaxMessageSize,
+	}
+}

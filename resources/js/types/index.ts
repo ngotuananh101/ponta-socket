@@ -1,0 +1,64 @@
+export interface SocketApp {
+    id: number;
+    app_id: string;
+    key: string;
+    name: string;
+    allowed_origins: string[];
+    enabled: boolean;
+    max_connections: number;
+    max_channels_per_connection: number;
+    max_message_size: number;
+    created_at: string;
+    updated_at: string;
+}
+
+export interface AppStat extends SocketApp {
+    connections: number;
+    channels: number;
+    messages_in: number;
+    messages_out: number;
+}
+
+export interface Overview {
+    apps: number;
+    connections: number;
+    channels: number;
+    messages_in: number;
+    messages_out: number;
+    uptime_sec: number;
+}
+
+export interface ConnectionInfo {
+    socket_id: string;
+    app_id: string;
+    user_id?: string;
+    ip: string;
+    user_agent: string;
+    connected_at: string;
+    channels: string[];
+}
+
+export interface ChannelInfo {
+    app_id: string;
+    name: string;
+    type: string;
+    subscription_count: number;
+    user_count?: number;
+    users?: string[];
+}
+
+export interface EventRecord {
+    time: string;
+    app_id: string;
+    channel: string;
+    event: string;
+    source: string;
+    data: string;
+}
+
+export interface CreatedApp {
+    name: string;
+    app_id: string;
+    key: string;
+    secret: string;
+}

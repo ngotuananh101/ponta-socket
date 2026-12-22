@@ -1,0 +1,10 @@
+node_modules
+public/build
+public/hot
+storage/database.sqlite
+storage/logs
+.git
+docs
+.env
+app
+app.exe

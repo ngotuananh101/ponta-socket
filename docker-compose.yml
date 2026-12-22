@@ -1,0 +1,17 @@
+services:
+  app:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      APP_KEY: ${APP_KEY:?set APP_KEY (laravel key:generate)}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      SEED_DEMO_APP: ${SEED_DEMO_APP:-false}
+      DATABASE_URL: sqlite:storage/database.sqlite
+    volumes:
+      - storage:/app/storage
+    restart: unless-stopped
+
+volumes:
+  storage:
