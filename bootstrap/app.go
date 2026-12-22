@@ -25,7 +25,6 @@ func Options() laravel.Options {
 	return laravel.Options{
 		Routes: laravel.Routes{
 			Web: routes.Web,
-			API: routes.API,
 			// Pusher endpoints: no session, no CSRF, no prefix.
 			Bare:   routes.Sockets,
 			Health: "/up",
@@ -48,7 +47,6 @@ func Options() laravel.Options {
 		Seeders:    seeders.All,
 
 		Commands:  commands.All,
-		Schedule:  commands.Schedule,
 		Listeners: listeners.All,
 		Jobs:      jobs.All,
 
