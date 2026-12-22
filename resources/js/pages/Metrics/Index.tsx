@@ -32,6 +32,7 @@ interface Series {
 function formatValue(value: number): string {
     if (value >= 1000) return value.toLocaleString(undefined, { maximumFractionDigits: 0 });
     if (Number.isInteger(value)) return value.toLocaleString();
+    if (value > 0 && value < 0.01) return value.toFixed(4).replace(/0+$/, '');
     return value.toFixed(value < 10 ? 2 : 1).replace(/\.?0+$/, '');
 }
 
@@ -160,12 +161,12 @@ function HistoryChart({
                             </g>
                         );
                     })}
-                    {xTicks.map((index) => (
+                    {xTicks.map((index, tick) => (
                         <text
                             key={index}
                             x={coords[0]?.[index]?.[0] ?? pad.left}
                             y={height - 8}
-                            textAnchor="middle"
+                            textAnchor={tick === 0 ? 'start' : tick === xTicks.length - 1 ? 'end' : 'middle'}
                             fontSize="11"
                             fill="var(--muted)"
                         >
@@ -178,10 +179,7 @@ function HistoryChart({
                         return (
                             <g key={s.key}>
                                 {series.length === 1 && points.length > 1 && (
-                                    <polygon
-                                        points={area}
-                                        fill={`color-mix(in oklab, ${s.color} 13%, transparent)`}
-                                    />
+                                    <polygon points={area} fill={`color-mix(in oklab, ${s.color} 13%, transparent)`} />
                                 )}
                                 <polyline
                                     points={line}
@@ -302,8 +300,8 @@ export default function MetricsIndex({ range, points, current, sampleIntervalSec
             <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
                 <p className="text-sm text-muted">
                     Historical samples every {sampleIntervalSec > 0 ? `${sampleIntervalSec}s` : '— (sampler disabled)'},
-                    kept for {retentionDays} days. Gauges are bucket averages; message and webhook charts are
-                    per-second rates.
+                    kept for {retentionDays} days. Gauges are bucket averages; message and webhook charts are per-second
+                    rates.
                 </p>
                 <span className="inline-flex items-center gap-2 text-xs text-muted">
                     <LiveDot /> Auto-refresh
@@ -336,9 +334,7 @@ export default function MetricsIndex({ range, points, current, sampleIntervalSec
                             key={r.key}
                             type="button"
                             aria-pressed={range === r.key}
-                            onClick={() =>
-                                router.get('/metrics/history', { range: r.key }, { preserveScroll: true })
-                            }
+                            onClick={() => router.get('/metrics/history', { range: r.key }, { preserveScroll: true })}
                             className={`rounded-full px-4 py-1.5 text-sm transition-colors ${
                                 range === r.key
                                     ? 'bg-accent font-medium text-accent-foreground shadow-surface'
