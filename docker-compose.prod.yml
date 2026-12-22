@@ -1,7 +1,12 @@
-# Production stack for a single VPS. Only the app; domain/HTTPS/reverse
-# proxy in front of APP_PORT is the operator's own layer.
+# Production stack for a single VPS. By default only the app (single-node,
+# SQLite); domain/HTTPS/reverse proxy in front of APP_PORT is the
+# operator's own layer.
 # Usage: cp .env.production.example .env, fill it in, then
 #   docker compose -f docker-compose.prod.yml up -d --build
+# Optional multi-node scaling (Redis + Postgres, see README "Scaling with
+# Redis"): set REDIS_URL/DATABASE_URL/POSTGRES_* in .env, then add
+#   --profile scaling
+# to the compose command. Without the profile nothing changes.
 name: ponta-socket
 
 services:
@@ -20,8 +25,21 @@ services:
       APP_KEY: ${APP_KEY:?set APP_KEY in .env (see .env.production.example)}
       SERVER_HOST: 0.0.0.0
       SERVER_PORT: "8000"
-      DATABASE_URL: sqlite:storage/database.sqlite
+      # Single-node default: SQLite in the storage volume, no Redis.
+      # For scaling set both in .env (DATABASE_URL must then be the
+      # shared Postgres); see .env.production.example / README.
+      DATABASE_URL: ${DATABASE_URL:-sqlite:storage/database.sqlite}
+      REDIS_URL: ${REDIS_URL:-}
       SEED_DEMO_APP: ${SEED_DEMO_APP:-false}
+    # Only waited on when the scaling profile is enabled; in the default
+    # single-node deploy these services do not exist and are not pulled in.
+    depends_on:
+      redis:
+        condition: service_healthy
+        required: false
+      postgres:
+        condition: service_healthy
+        required: false
     ports:
       - "${APP_PORT:-8000}:8000"
     volumes:
@@ -38,5 +56,55 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  redis:
+    image: redis:7-alpine
+    profiles: ["scaling"]
+    restart: unless-stopped
+    # AOF so cache channels / webhook stream survive a Redis restart.
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    # No published port: reachable only on the compose network.
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  postgres:
+    image: postgres:17-alpine
+    profiles: ["scaling"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-ponta_socket}
+      POSTGRES_USER: ${POSTGRES_USER:-ponta_socket}
+      # WARNING: weak default so single-node `compose config`/`up` never
+      # breaks on an unset variable (a :? guard would also fire without
+      # the profile). When using the scaling profile you MUST set
+      # POSTGRES_PASSWORD in .env and use the same password in
+      # DATABASE_URL. No host port is published either way.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ponta_socket_change_me}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
 volumes:
   storage:
+  redis-data:
+  postgres-data:

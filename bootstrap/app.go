@@ -5,6 +5,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
 	"go.laravel.com/db"
+	"go.laravel.com/db/postgres"
 	"go.laravel.com/db/sqlite"
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
@@ -39,9 +40,10 @@ func Options() laravel.Options {
 		},
 		Views: resources.Views,
 
-		// SQLite by default for single-node self-hosting. Add the
-		// postgres/mysql driver here and change DATABASE_URL to switch.
-		Drivers:    []db.Driver{sqlite.Driver},
+		// SQLite by default for single-node self-hosting. The Postgres
+		// driver is registered too: point DATABASE_URL at a shared
+		// Postgres (required when REDIS_URL enables multi-node scaling).
+		Drivers:    []db.Driver{sqlite.Driver, postgres.Driver},
 		Migrations: migrations.All,
 		Schema:     schema.Dumps,
 		Seeders:    seeders.All,
