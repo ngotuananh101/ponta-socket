@@ -63,7 +63,10 @@ func share(r *web.Request) (inertia.Props, error) {
 	}
 	if user := models.CurrentUser(r); user != nil {
 		props["auth"] = map[string]any{
-			"user": map[string]any{"id": user.ID, "name": user.Name, "email": user.Email},
+			"user": map[string]any{
+				"id": user.ID, "name": user.Name, "email": user.Email,
+				"role": user.Role, "is_admin": user.IsAdmin(),
+			},
 		}
 	}
 	return props, nil

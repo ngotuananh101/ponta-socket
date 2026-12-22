@@ -12,7 +12,7 @@ import { TextField } from '@heroui/react/textfield';
 import { router, useForm, usePage } from '@inertiajs/react';
 import { Pause, Play, Send, Terminal } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { ChannelChip, JsonView, LiveDot, PanelCard } from '@/components/ui';
+import { ChannelChip, JsonView, LiveDot, PanelCard, ReadOnlyChip, useIsAdmin } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import type { EventRecord, SocketApp } from '@/types';
 
@@ -26,6 +26,7 @@ export default function DebugIndex({ apps, events }: Props) {
     const page = usePage<Props>();
     const delivered = page.flash?.status;
     const [paused, setPaused] = useState(false);
+    const isAdmin = useIsAdmin();
     const form = useForm({
         app_id: apps[0]?.app_id ?? '',
         channel: 'public-test',
@@ -41,105 +42,113 @@ export default function DebugIndex({ apps, events }: Props) {
 
     return (
         <AppLayout title="Debug Console">
-            <div className="grid items-start gap-5 xl:grid-cols-[380px_1fr]">
-                <PanelCard title="Publish test event" description="Send an event as if from your backend">
-                    <form
-                        className="flex flex-col gap-4"
-                        onSubmit={(event) => {
-                            event.preventDefault();
-                            form.post('/debug/publish', { preserveScroll: true });
-                        }}
-                    >
-                        <Select
-                            fullWidth
-                            isInvalid={Boolean(form.errors.app_id)}
-                            name="app_id"
-                            placeholder="Select an app"
-                            value={form.data.app_id || null}
-                            onChange={(value) => form.setData('app_id', String(value ?? ''))}
+            <div className={`grid items-start gap-5 ${isAdmin ? 'xl:grid-cols-[380px_1fr]' : ''}`}>
+                {isAdmin && (
+                    <PanelCard title="Publish test event" description="Send an event as if from your backend">
+                        <form
+                            className="flex flex-col gap-4"
+                            onSubmit={(event) => {
+                                event.preventDefault();
+                                form.post('/debug/publish', { preserveScroll: true });
+                            }}
                         >
-                            <Label>App</Label>
-                            <Select.Trigger>
-                                <Select.Value />
-                                <Select.Indicator />
-                            </Select.Trigger>
-                            {form.errors.app_id && <FieldError>{form.errors.app_id}</FieldError>}
-                            <Select.Popover>
-                                <ListBox>
-                                    {apps.map((app) => (
-                                        <ListBox.Item
-                                            key={app.app_id}
-                                            id={app.app_id}
-                                            textValue={`${app.name} (${app.app_id})`}
-                                        >
-                                            <span className="font-medium">{app.name}</span>
-                                            <code className="ml-2 font-mono text-xs text-muted">{app.app_id}</code>
-                                            <ListBox.ItemIndicator />
-                                        </ListBox.Item>
-                                    ))}
-                                </ListBox>
-                            </Select.Popover>
-                        </Select>
+                            <Select
+                                fullWidth
+                                isInvalid={Boolean(form.errors.app_id)}
+                                name="app_id"
+                                placeholder="Select an app"
+                                value={form.data.app_id || null}
+                                onChange={(value) => form.setData('app_id', String(value ?? ''))}
+                            >
+                                <Label>App</Label>
+                                <Select.Trigger>
+                                    <Select.Value />
+                                    <Select.Indicator />
+                                </Select.Trigger>
+                                {form.errors.app_id && <FieldError>{form.errors.app_id}</FieldError>}
+                                <Select.Popover>
+                                    <ListBox>
+                                        {apps.map((app) => (
+                                            <ListBox.Item
+                                                key={app.app_id}
+                                                id={app.app_id}
+                                                textValue={`${app.name} (${app.app_id})`}
+                                            >
+                                                <span className="font-medium">{app.name}</span>
+                                                <code className="ml-2 font-mono text-xs text-muted">{app.app_id}</code>
+                                                <ListBox.ItemIndicator />
+                                            </ListBox.Item>
+                                        ))}
+                                    </ListBox>
+                                </Select.Popover>
+                            </Select>
 
-                        <TextField
-                            fullWidth
-                            isRequired
-                            name="channel"
-                            value={form.data.channel}
-                            onChange={(value) => form.setData('channel', value)}
-                        >
-                            <Label>Channel</Label>
-                            <Input className="font-mono" placeholder="public-test" />
-                        </TextField>
+                            <TextField
+                                fullWidth
+                                isRequired
+                                name="channel"
+                                value={form.data.channel}
+                                onChange={(value) => form.setData('channel', value)}
+                            >
+                                <Label>Channel</Label>
+                                <Input className="font-mono" placeholder="public-test" />
+                            </TextField>
 
-                        <TextField
-                            fullWidth
-                            isRequired
-                            name="event"
-                            value={form.data.event}
-                            onChange={(value) => form.setData('event', value)}
-                        >
-                            <Label>Event</Label>
-                            <Input className="font-mono" placeholder="test-event" />
-                        </TextField>
+                            <TextField
+                                fullWidth
+                                isRequired
+                                name="event"
+                                value={form.data.event}
+                                onChange={(value) => form.setData('event', value)}
+                            >
+                                <Label>Event</Label>
+                                <Input className="font-mono" placeholder="test-event" />
+                            </TextField>
 
-                        <TextField
-                            fullWidth
-                            isInvalid={Boolean(form.errors.data)}
-                            name="data"
-                            value={form.data.data}
-                            onChange={(value) => form.setData('data', value)}
-                        >
-                            <Label>Data (JSON)</Label>
-                            <TextArea className="font-mono text-[13px] leading-relaxed" rows={7} />
-                            {form.errors.data && <FieldError>{form.errors.data}</FieldError>}
-                        </TextField>
+                            <TextField
+                                fullWidth
+                                isInvalid={Boolean(form.errors.data)}
+                                name="data"
+                                value={form.data.data}
+                                onChange={(value) => form.setData('data', value)}
+                            >
+                                <Label>Data (JSON)</Label>
+                                <TextArea className="font-mono text-[13px] leading-relaxed" rows={7} />
+                                {form.errors.data && <FieldError>{form.errors.data}</FieldError>}
+                            </TextField>
 
-                        <Button
-                            className="w-full"
-                            isDisabled={apps.length === 0}
-                            isPending={form.processing}
-                            type="submit"
-                        >
-                            {({ isPending }) => (
-                                <>
-                                    {isPending ? <Spinner color="current" size="sm" /> : <Send className="size-4" />}
-                                    Publish
-                                </>
+                            <Button
+                                className="w-full"
+                                isDisabled={apps.length === 0}
+                                isPending={form.processing}
+                                type="submit"
+                            >
+                                {({ isPending }) => (
+                                    <>
+                                        {isPending ? (
+                                            <Spinner color="current" size="sm" />
+                                        ) : (
+                                            <Send className="size-4" />
+                                        )}
+                                        Publish
+                                    </>
+                                )}
+                            </Button>
+                            {apps.length === 0 && (
+                                <p className="text-center text-xs text-muted">Create an app first.</p>
                             )}
-                        </Button>
-                        {apps.length === 0 && <p className="text-center text-xs text-muted">Create an app first.</p>}
 
-                        {typeof delivered === 'number' && (
-                            <Alert status="success">
-                                <Alert.Indicator />
-                                <Alert.Content>
-                                    <Alert.Title>Delivered to {delivered} connection(s).</Alert.Title>
-                                </Alert.Content>
-                            </Alert>
-                        )}
-                    </form>
-                </PanelCard>
+                            {typeof delivered === 'number' && (
+                                <Alert status="success">
+                                    <Alert.Indicator />
+                                    <Alert.Content>
+                                        <Alert.Title>Delivered to {delivered} connection(s).</Alert.Title>
+                                    </Alert.Content>
+                                </Alert>
+                            )}
+                        </form>
+                    </PanelCard>
+                )}
 
                 <PanelCard
                     title="Recent events"
@@ -147,6 +156,7 @@ export default function DebugIndex({ apps, events }: Props) {
                     flush
                     actions={
                         <div className="flex items-center gap-3">
+                            {!isAdmin && <ReadOnlyChip />}
                             {paused ? (
                                 <Chip color="warning" size="sm" variant="soft">
                                     <Pause className="size-3.5" />

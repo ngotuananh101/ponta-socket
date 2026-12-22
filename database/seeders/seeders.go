@@ -28,7 +28,7 @@ func database(ctx context.Context) error {
 			if err != nil {
 				return err
 			}
-			admin := models.User{Name: "Admin", Email: svc.AdminEmail, Password: hashed}
+			admin := models.User{Name: "Admin", Email: svc.AdminEmail, Password: hashed, Role: models.RoleAdmin}
 			if err := model.Create(ctx, &admin); err != nil {
 				return err
 			}

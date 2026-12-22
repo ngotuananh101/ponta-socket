@@ -8,7 +8,7 @@ import { Table } from '@heroui/react/table';
 import { router, usePage } from '@inertiajs/react';
 import { CheckCircle2, Eye, RefreshCw, RotateCcw, Webhook, XCircle } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { CopyText, JsonView, LiveDot, PanelCard, TableEmpty } from '@/components/ui';
+import { CopyText, JsonView, LiveDot, PanelCard, TableEmpty, useIsAdmin } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import type { SocketApp, WebhookDelivery } from '@/types';
 
@@ -53,6 +53,7 @@ export default function WebhooksIndex({ deliveries, apps }: Props) {
     const [refreshing, setRefreshing] = useState(false);
     const [currentPage, setCurrentPage] = useState(1);
     const configured = apps.filter((a) => a.webhook_url);
+    const isAdmin = useIsAdmin();
 
     useEffect(() => {
         const id = setInterval(() => router.reload({ only: ['deliveries'] }), 5000);
@@ -198,7 +199,7 @@ export default function WebhooksIndex({ deliveries, apps }: Props) {
                                                     <Eye className="size-4" />
                                                     Details
                                                 </Button>
-                                                {d.status === 'failed' && (
+                                                {isAdmin && d.status === 'failed' && (
                                                     <Button
                                                         size="sm"
                                                         variant="tertiary"
@@ -303,7 +304,7 @@ export default function WebhooksIndex({ deliveries, apps }: Props) {
                                 </>
                             )}
                         </Drawer.Body>
-                        {selected?.status === 'failed' && (
+                        {isAdmin && selected?.status === 'failed' && (
                             <Drawer.Footer>
                                 <Button variant="tertiary" slot="close">
                                     Close

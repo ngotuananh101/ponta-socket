@@ -4,9 +4,11 @@ import { Card } from '@heroui/react/card';
 import { Chip } from '@heroui/react/chip';
 import { EmptyState } from '@heroui/react/empty-state';
 import { Tooltip } from '@heroui/react/tooltip';
-import { Check, Copy } from 'lucide-react';
+import { usePage } from '@inertiajs/react';
+import { Check, Copy, Eye, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
+import type { AuthUser, Role } from '@/types';
 
 /** Hand-drawn logo mark: a socket node with radiating arcs. */
 export function LogoMark({ size = 34 }: { size?: number }) {
@@ -293,5 +295,40 @@ export function JsonView({ value, className = '' }: { value: string; className?:
         >
             {parts}
         </pre>
+    );
+}
+
+/** Shared auth props: role/is_admin come from the server on every page. */
+export function useAuthUser(): AuthUser | undefined {
+    const page = usePage<{ auth?: { user: AuthUser }; [key: string]: unknown }>();
+    return page.props.auth?.user;
+}
+
+/** True for admins; viewers are read-only (backend enforces it too). */
+export function useIsAdmin(): boolean {
+    return useAuthUser()?.is_admin ?? false;
+}
+
+export function RoleChip({ role }: { role: Role }) {
+    return role === 'admin' ? (
+        <Chip color="accent" size="sm" variant="soft">
+            <ShieldCheck className="size-3.5" />
+            <Chip.Label>Admin</Chip.Label>
+        </Chip>
+    ) : (
+        <Chip size="sm" variant="soft">
+            <Eye className="size-3.5" />
+            <Chip.Label>Viewer</Chip.Label>
+        </Chip>
+    );
+}
+
+/** Shown to viewers where mutation controls would otherwise be. */
+export function ReadOnlyChip() {
+    return (
+        <Chip size="sm" variant="soft">
+            <Eye className="size-3.5" />
+            <Chip.Label>Read-only</Chip.Label>
+        </Chip>
     );
 }

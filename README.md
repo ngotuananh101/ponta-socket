@@ -13,6 +13,7 @@ Laravel Reverb is a fine socket server, but it has no UI: you cannot see who is 
 - **Dashboard** (Inertia + React + HeroUI, dark/light): overview with live counters, app management (create with secret shown once, rotate secret, enable/disable, allowed origins, per-app limits, webhook URL + events — all effective without restart), live connections with per-socket disconnect, channels with presence members, webhook deliveries with manual retry, and a debug console with a recent-event stream.
 - **SQLite by default** for single-node self-hosting — no Redis, no external database.
 - **Optional Redis scaling**: set `REDIS_URL` (plus a shared PostgreSQL `DATABASE_URL`) and run multiple app nodes behind a load balancer; presence, cache channels and webhook delivery are shared through Redis. See [Scaling with Redis](#scaling-with-redis-multiple-nodes).
+- **Role-based access control**: dashboard users are `admin` (full access, including user management under **Users**) or `viewer` (read-only — overview, apps, connections, channels, webhooks and the debug stream, with every mutation blocked by the backend with 403). Users that existed before RBAC and the seeded admin default to `admin`; the last admin cannot be demoted or deleted. User/role changes and other admin mutations are written to the audit log with the acting user.
 - Prometheus-style `/metrics`, health check at `/up`, audit log table for admin actions.
 
 ## Quickstart
@@ -237,8 +238,8 @@ npm run build
 - **Laravel Go is beta** (pre-1.0). The framework version is pinned in `go.mod` (`go.laravel.com v0.4.0`); expect breaking changes on upgrade and read the bundled docs in the module before upgrading.
 - In single-node mode, cache-channel state and the webhook delivery queue live in process memory: a restart empties the cache and drops deliveries still waiting to retry (finished deliveries are in the database). With Redis scaling both move to Redis. Single-node webhook delivery is single-worker, so a slow receiver delays later webhooks (5s timeout, max 3 attempts each); in scaled mode ordering across nodes is not strictly guaranteed.
 - In scaled mode, metrics counters are per node (summed through the Redis registry) and the debug event stream shows only the node you are connected to.
-- No historical metrics/charts (counters are since process start; `/metrics` includes `socket_webhook_deliveries_total` by app and status), no teams/RBAC (any dashboard user is an admin), no billing.
+- No historical metrics/charts (counters are since process start; `/metrics` includes `socket_webhook_deliveries_total` by app and status), no teams (roles are global: admin/viewer), no billing.
 - Debug event stream keeps payload previews in memory only (last 200 events), never persisted.
 - App secrets are stored in the database (needed to verify HMAC signatures) and shown only once at create/rotate. Protect the database file/volume accordingly.
 
-Roadmap: historical metrics + alerts, per-app API tokens, RBAC/teams.
+Roadmap: historical metrics + alerts, per-app API tokens, teams.

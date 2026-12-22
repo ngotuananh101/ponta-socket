@@ -89,3 +89,23 @@ export interface CreatedApp {
     key: string;
     secret: string;
 }
+
+export type Role = 'admin' | 'viewer';
+
+/** The signed-in dashboard user, shared on every Inertia page. */
+export interface AuthUser {
+    id: number;
+    name: string;
+    email: string;
+    role: Role;
+    is_admin: boolean;
+}
+
+/** One row of the admin Users page. */
+export interface DashboardUser {
+    id: number;
+    name: string;
+    email: string;
+    role: Role;
+    created_at: string;
+}

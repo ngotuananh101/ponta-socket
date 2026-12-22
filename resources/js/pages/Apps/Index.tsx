@@ -19,7 +19,7 @@ import { TextField } from '@heroui/react/textfield';
 import { router, useForm, usePage } from '@inertiajs/react';
 import { Ellipsis, KeyRound, Pencil, Plus, ShieldAlert, Trash2, Webhook } from 'lucide-react';
 import { useState } from 'react';
-import { CopyText, EnabledChip, LiveDot, PanelCard, TableEmpty } from '@/components/ui';
+import { CopyText, EnabledChip, LiveDot, PanelCard, ReadOnlyChip, TableEmpty, useIsAdmin } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { WEBHOOK_EVENTS } from '@/types';
 import type { AppStat, CreatedApp } from '@/types';
@@ -70,6 +70,7 @@ export default function AppsIndex({ apps }: Props) {
     const [showForm, setShowForm] = useState(false);
     const [confirm, setConfirm] = useState<ConfirmState>(null);
     const form = useForm<AppFormData>({ ...emptyForm });
+    const isAdmin = useIsAdmin();
 
     function startCreate() {
         setEditing(null);
@@ -140,10 +141,14 @@ export default function AppsIndex({ apps }: Props) {
                 flush
                 flat
                 actions={
-                    <Button size="sm" onPress={startCreate}>
-                        <Plus className="size-4" />
-                        New app
-                    </Button>
+                    isAdmin ? (
+                        <Button size="sm" onPress={startCreate}>
+                            <Plus className="size-4" />
+                            New app
+                        </Button>
+                    ) : (
+                        <ReadOnlyChip />
+                    )
                 }
             >
                 <Table className="flat-table">
@@ -203,39 +208,49 @@ export default function AppsIndex({ apps }: Props) {
                                             <EnabledChip enabled={app.enabled} />
                                         </Table.Cell>
                                         <Table.Cell className="text-right">
-                                            <Dropdown>
-                                                <Button
-                                                    isIconOnly
-                                                    aria-label={`Actions for ${app.name}`}
-                                                    size="sm"
-                                                    variant="ghost"
-                                                >
-                                                    <Ellipsis className="size-4" />
-                                                </Button>
-                                                <Dropdown.Popover placement="bottom end">
-                                                    <Dropdown.Menu
-                                                        onAction={(key) => {
-                                                            if (key === 'edit') startEdit(app);
-                                                            if (key === 'rotate') setConfirm({ kind: 'rotate', app });
-                                                            if (key === 'delete') setConfirm({ kind: 'delete', app });
-                                                        }}
+                                            {!isAdmin ? (
+                                                <span className="text-muted">—</span>
+                                            ) : (
+                                                <Dropdown>
+                                                    <Button
+                                                        isIconOnly
+                                                        aria-label={`Actions for ${app.name}`}
+                                                        size="sm"
+                                                        variant="ghost"
                                                     >
-                                                        <Dropdown.Item id="edit" textValue="Edit">
-                                                            <Pencil className="size-4 shrink-0 text-muted" />
-                                                            <Label>Edit</Label>
-                                                        </Dropdown.Item>
-                                                        <Dropdown.Item id="rotate" textValue="Rotate secret">
-                                                            <KeyRound className="size-4 shrink-0 text-muted" />
-                                                            <Label>Rotate secret</Label>
-                                                        </Dropdown.Item>
-                                                        <Separator />
-                                                        <Dropdown.Item id="delete" textValue="Delete" variant="danger">
-                                                            <Trash2 className="size-4 shrink-0 text-danger" />
-                                                            <Label>Delete</Label>
-                                                        </Dropdown.Item>
-                                                    </Dropdown.Menu>
-                                                </Dropdown.Popover>
-                                            </Dropdown>
+                                                        <Ellipsis className="size-4" />
+                                                    </Button>
+                                                    <Dropdown.Popover placement="bottom end">
+                                                        <Dropdown.Menu
+                                                            onAction={(key) => {
+                                                                if (key === 'edit') startEdit(app);
+                                                                if (key === 'rotate')
+                                                                    setConfirm({ kind: 'rotate', app });
+                                                                if (key === 'delete')
+                                                                    setConfirm({ kind: 'delete', app });
+                                                            }}
+                                                        >
+                                                            <Dropdown.Item id="edit" textValue="Edit">
+                                                                <Pencil className="size-4 shrink-0 text-muted" />
+                                                                <Label>Edit</Label>
+                                                            </Dropdown.Item>
+                                                            <Dropdown.Item id="rotate" textValue="Rotate secret">
+                                                                <KeyRound className="size-4 shrink-0 text-muted" />
+                                                                <Label>Rotate secret</Label>
+                                                            </Dropdown.Item>
+                                                            <Separator />
+                                                            <Dropdown.Item
+                                                                id="delete"
+                                                                textValue="Delete"
+                                                                variant="danger"
+                                                            >
+                                                                <Trash2 className="size-4 shrink-0 text-danger" />
+                                                                <Label>Delete</Label>
+                                                            </Dropdown.Item>
+                                                        </Dropdown.Menu>
+                                                    </Dropdown.Popover>
+                                                </Dropdown>
+                                            )}
                                         </Table.Cell>
                                     </Table.Row>
                                 ))}

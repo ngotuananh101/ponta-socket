@@ -5,25 +5,47 @@ import { Label } from '@heroui/react/label';
 import { Separator } from '@heroui/react/separator';
 import { Tooltip } from '@heroui/react/tooltip';
 import { router, usePage } from '@inertiajs/react';
-import { Boxes, Bug, Cable, Hash, LayoutDashboard, LogOut, Menu, Moon, Search, Sun, Webhook, X } from 'lucide-react';
+import {
+    Boxes,
+    Bug,
+    Cable,
+    Hash,
+    LayoutDashboard,
+    LogOut,
+    Menu,
+    Moon,
+    Search,
+    Sun,
+    Users,
+    Webhook,
+    X,
+} from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { LiveDot, LogoMark } from '@/components/ui';
+import { LiveDot, LogoMark, RoleChip, useAuthUser } from '@/components/ui';
 import ThemeShell, { useThemeMode } from './ThemeShell';
 
 const nav = [
-    { href: '/', label: 'Overview', icon: LayoutDashboard },
-    { href: '/apps', label: 'Apps', icon: Boxes },
-    { href: '/connections', label: 'Connections', icon: Cable },
-    { href: '/channels', label: 'Channels', icon: Hash },
-    { href: '/webhooks', label: 'Webhooks', icon: Webhook },
-    { href: '/debug', label: 'Debug Console', icon: Bug },
+    { href: '/', label: 'Overview', icon: LayoutDashboard, section: 'Monitor', adminOnly: false },
+    { href: '/apps', label: 'Apps', icon: Boxes, section: 'Monitor', adminOnly: false },
+    { href: '/connections', label: 'Connections', icon: Cable, section: 'Monitor', adminOnly: false },
+    { href: '/channels', label: 'Channels', icon: Hash, section: 'Monitor', adminOnly: false },
+    { href: '/webhooks', label: 'Webhooks', icon: Webhook, section: 'Tools', adminOnly: false },
+    { href: '/debug', label: 'Debug Console', icon: Bug, section: 'Tools', adminOnly: false },
+    // Admin-only: hidden from viewers in the sidebar and quick-jump,
+    // and blocked by the backend guard for direct visits.
+    { href: '/users', label: 'Users', icon: Users, section: 'Admin', adminOnly: true },
 ];
 
 interface SharedProps {
     name?: string;
-    auth?: { user: { id: number; name: string; email: string } };
     [key: string]: unknown;
+}
+
+/** Nav entries the current user may open (viewers never see Users). */
+function useVisibleNav() {
+    const user = useAuthUser();
+    return nav.filter((item) => !item.adminOnly || user?.is_admin);
 }
 
 function Brand({ compactOnMobile = false }: { compactOnMobile?: boolean }) {
@@ -48,7 +70,11 @@ function SidebarContent({
     onNavigate?: () => void;
     showBrand?: boolean;
 }) {
-    const selected = nav.find((item) => (item.href === '/' ? url === '/' : url.startsWith(item.href)))?.href ?? '/';
+    const visibleNav = useVisibleNav();
+    const user = useAuthUser();
+    const sections = [...new Set(visibleNav.map((item) => item.section))];
+    const selected =
+        visibleNav.find((item) => (item.href === '/' ? url === '/' : url.startsWith(item.href)))?.href ?? '/';
 
     return (
         <div className="flex h-full flex-col">
@@ -59,25 +85,43 @@ function SidebarContent({
             )}
 
             <nav aria-label="Dashboard" className="flex-1 px-3 py-2">
-                <p className="px-4 pt-2 pb-1.5 text-[11px] font-semibold tracking-[0.08em] text-muted uppercase">
-                    Monitor
-                </p>
-                <div className="space-y-0.5">
-                    {nav.slice(0, 4).map((item) => (
-                        <NavItem key={item.href} {...item} active={selected === item.href} onNavigate={onNavigate} />
-                    ))}
-                </div>
-                <p className="px-4 pt-5 pb-1.5 text-[11px] font-semibold tracking-[0.08em] text-muted uppercase">
-                    Tools
-                </p>
-                <div className="space-y-0.5">
-                    {nav.slice(4).map((item) => (
-                        <NavItem key={item.href} {...item} active={selected === item.href} onNavigate={onNavigate} />
-                    ))}
-                </div>
+                {sections.map((section, index) => (
+                    <div key={section}>
+                        <p
+                            className={`px-4 pb-1.5 text-[11px] font-semibold tracking-[0.08em] text-muted uppercase ${
+                                index === 0 ? 'pt-2' : 'pt-5'
+                            }`}
+                        >
+                            {section}
+                        </p>
+                        <div className="space-y-0.5">
+                            {visibleNav
+                                .filter((item) => item.section === section)
+                                .map((item) => (
+                                    <NavItem
+                                        key={item.href}
+                                        {...item}
+                                        active={selected === item.href}
+                                        onNavigate={onNavigate}
+                                    />
+                                ))}
+                        </div>
+                    </div>
+                ))}
             </nav>
 
-            <div className="px-3 pb-4">
+            <div className="space-y-2 px-3 pb-4">
+                {user && (
+                    <div className="flex items-center gap-2.5 rounded-full bg-fill/50 px-4 py-2.5">
+                        <div className="min-w-0 flex-1 leading-tight">
+                            <div className="truncate text-[13px] font-medium">{user.name}</div>
+                            <div className="truncate text-[11px] text-muted">
+                                {user.is_admin ? 'Full access' : 'Read-only access'}
+                            </div>
+                        </div>
+                        <RoleChip role={user.role} />
+                    </div>
+                )}
                 <div className="flex items-center gap-2.5 rounded-full bg-fill/50 px-4 py-2.5">
                     <LiveDot />
                     <div className="min-w-0 leading-tight">
@@ -129,10 +173,11 @@ function QuickJump() {
     const [open, setOpen] = useState(false);
     const rootRef = useRef<HTMLDivElement>(null);
 
+    const visibleNav = useVisibleNav();
     const results = useMemo(() => {
         const q = query.trim().toLowerCase();
-        return q ? nav.filter((item) => item.label.toLowerCase().includes(q)) : nav;
-    }, [query]);
+        return q ? visibleNav.filter((item) => item.label.toLowerCase().includes(q)) : visibleNav;
+    }, [query, visibleNav]);
 
     useEffect(() => {
         function onPointerDown(event: PointerEvent) {
@@ -211,7 +256,7 @@ function QuickJump() {
 
 function Shell({ title, children }: { title: string; children: ReactNode }) {
     const page = usePage<SharedProps>();
-    const user = page.props.auth?.user;
+    const user = useAuthUser();
     const { mode, toggle } = useThemeMode();
     const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -274,9 +319,14 @@ function Shell({ title, children }: { title: string; children: ReactNode }) {
                         <Dropdown.Popover placement="bottom end">
                             <Dropdown.Menu onAction={(key) => key === 'logout' && router.post('/logout')}>
                                 <Dropdown.Item id="account" textValue={user?.email ?? 'Account'} isDisabled>
-                                    <div className="flex flex-col">
+                                    <div className="flex flex-col gap-1">
                                         <Label>{user?.name}</Label>
                                         <span className="text-xs text-muted">{user?.email}</span>
+                                        {user && (
+                                            <span className="mt-0.5 inline-flex">
+                                                <RoleChip role={user.role} />
+                                            </span>
+                                        )}
                                     </div>
                                 </Dropdown.Item>
                                 <Separator />

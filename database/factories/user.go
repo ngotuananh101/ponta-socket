@@ -12,9 +12,15 @@ var User = factory.New(func(fake *factory.Faker) models.User {
 		Email:           fake.Unique().Email(),
 		EmailVerifiedAt: new(fake.Now()),
 		Password:        fake.Password(),
+		Role:            models.RoleAdmin,
 	}
 })
 
 func Unverified(_ *factory.Faker, user *models.User) {
 	user.EmailVerifiedAt = nil
+}
+
+// Viewer makes the factory user read-only.
+func Viewer(_ *factory.Faker, user *models.User) {
+	user.Role = models.RoleViewer
 }

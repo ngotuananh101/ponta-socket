@@ -6,12 +6,13 @@ import { Table } from '@heroui/react/table';
 import { router } from '@inertiajs/react';
 import { RefreshCw, Unplug } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { ChannelChip, ConfirmAction, LiveDot, PanelCard, TableEmpty } from '@/components/ui';
+import { ChannelChip, ConfirmAction, LiveDot, PanelCard, ReadOnlyChip, TableEmpty, useIsAdmin } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import type { ConnectionInfo } from '@/types';
 
 export default function ConnectionsIndex({ connections }: { connections: ConnectionInfo[] }) {
     const [refreshing, setRefreshing] = useState(false);
+    const isAdmin = useIsAdmin();
 
     useEffect(() => {
         const id = setInterval(() => router.reload({ only: ['connections'] }), 5000);
@@ -113,21 +114,25 @@ export default function ConnectionsIndex({ connections }: { connections: Connect
                                             </div>
                                         </Table.Cell>
                                         <Table.Cell className="text-right">
-                                            <ConfirmAction
-                                                danger
-                                                title={`Disconnect socket ${c.socket_id}?`}
-                                                description="The client will be dropped immediately. It may reconnect on its own."
-                                                confirmLabel="Disconnect"
-                                                onConfirm={() =>
-                                                    router.delete(`/connections/${encodeURIComponent(c.socket_id)}`)
-                                                }
-                                                trigger={
-                                                    <Button size="sm" variant="danger-soft">
-                                                        <Unplug className="size-4" />
-                                                        Disconnect
-                                                    </Button>
-                                                }
-                                            />
+                                            {!isAdmin ? (
+                                                <ReadOnlyChip />
+                                            ) : (
+                                                <ConfirmAction
+                                                    danger
+                                                    title={`Disconnect socket ${c.socket_id}?`}
+                                                    description="The client will be dropped immediately. It may reconnect on its own."
+                                                    confirmLabel="Disconnect"
+                                                    onConfirm={() =>
+                                                        router.delete(`/connections/${encodeURIComponent(c.socket_id)}`)
+                                                    }
+                                                    trigger={
+                                                        <Button size="sm" variant="danger-soft">
+                                                            <Unplug className="size-4" />
+                                                            Disconnect
+                                                        </Button>
+                                                    }
+                                                />
+                                            )}
                                         </Table.Cell>
                                     </Table.Row>
                                 ))}

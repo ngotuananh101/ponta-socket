@@ -41,13 +41,13 @@ func (c *CreateAdmin) Run(ctx context.Context, out *console.Console) error {
 	}
 	existing, err := model.Query[models.User]().WhereEq("email", c.email).First(ctx)
 	if err == nil {
-		if err := model.Update(ctx, &existing, db.Values{"name": c.name, "password": hashed}); err != nil {
+		if err := model.Update(ctx, &existing, db.Values{"name": c.name, "password": hashed, "role": string(models.RoleAdmin)}); err != nil {
 			return err
 		}
 		out.Successf("Updated admin %s.", c.email)
 		return nil
 	}
-	user := models.User{Name: c.name, Email: c.email, Password: hashed}
+	user := models.User{Name: c.name, Email: c.email, Password: hashed, Role: models.RoleAdmin}
 	if err := model.Create(ctx, &user); err != nil {
 		return err
 	}
