@@ -50,15 +50,20 @@ Or with Docker: `docker compose up --build` (SQLite data persists in the `storag
 ## Deploy on a VPS (Docker Compose)
 
 Domain/HTTPS/reverse proxy in front of the app port is your own layer; this
-stack only runs the app and publishes one port. The image builds with host
-networking (`build.network: host`) because some VPS Docker bridges cannot
-reach the internet for package downloads while the host can; only build code
-from this repo that way.
+stack only runs the app and publishes one port. Every push to `main` builds
+the image in GitHub Actions and pushes it to GHCR
+(`ghcr.io/ngotuananh101/ponta-socket`, tags `latest` and `sha-<short>`,
+linux/amd64 + linux/arm64), so the VPS only pulls — no local build needed.
+To build locally instead, add `--build` (the build uses host networking
+because some VPS Docker bridges cannot reach the internet for package
+downloads while the host can; only build code from this repo that way).
+Pin a specific build with `PONTA_IMAGE=ghcr.io/ngotuananh101/ponta-socket:sha-<short>`
+in `.env`.
 
 ```sh
 git clone <repo> ponta-socket && cd ponta-socket
 cp .env.production.example .env   # fill APP_PORT, APP_URL, APP_KEY, ADMIN_*
-docker compose -f docker-compose.prod.yml up -d --build
+docker compose -f docker-compose.prod.yml up -d
 curl http://localhost:8000/up    # adjust to your APP_PORT
 ```
 
@@ -68,7 +73,9 @@ in the `storage` volume. This default deploy is **single-node**: run one
 instance. To run several nodes instead, enable Redis scaling (shared
 PostgreSQL required) — see [Scaling with Redis](#scaling-with-redis-multiple-nodes)
 below; the single-node command above keeps working unchanged either way.
-Update with `git pull` then the same `up -d --build` command. Point clients
+Update by running the same `up -d` command again — `pull_policy: always`
+fetches the newest `latest` image (run `git pull` too when the compose file
+or `.env.production.example` changed). Point clients
 at your public host (see below; `wss`/443 if your proxy terminates TLS).
 
 Backup / restore the SQLite database:

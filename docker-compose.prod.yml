@@ -2,7 +2,11 @@
 # SQLite); domain/HTTPS/reverse proxy in front of APP_PORT is the
 # operator's own layer.
 # Usage: cp .env.production.example .env, fill it in, then
-#   docker compose -f docker-compose.prod.yml up -d --build
+#   docker compose -f docker-compose.prod.yml up -d
+# The app image is built by GitHub Actions on every push to main and
+# pulled from GHCR (ghcr.io/ngotuananh101/ponta-socket:latest). Pin a
+# specific build with PONTA_IMAGE=ghcr.io/ngotuananh101/ponta-socket:sha-<short>
+# in .env, or build locally instead with `up -d --build`.
 # Optional multi-node scaling (Redis + Postgres, see README "Scaling with
 # Redis"): set REDIS_URL/DATABASE_URL/POSTGRES_* in .env, then add
 #   --profile scaling
@@ -11,6 +15,8 @@ name: ponta-socket
 
 services:
   app:
+    image: ${PONTA_IMAGE:-ghcr.io/ngotuananh101/ponta-socket:latest}
+    pull_policy: always
     build:
       context: .
       # Build on the host network: some VPS Docker bridges cannot reach
