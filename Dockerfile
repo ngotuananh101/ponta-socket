@@ -3,7 +3,7 @@
 FROM node:24-alpine AS frontend
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci || npm ci
+RUN npm ci --ignore-scripts || npm ci --ignore-scripts
 COPY resources ./resources
 COPY vite.config.ts tsconfig.json ./
 RUN npm run build
